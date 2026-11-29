@@ -1,0 +1,6 @@
+{
+  "residual_native_max_difference": 4.470348358154297e-08,
+  "initial_correction_max": 0,
+  "gradient_autodiff": -0.022292226552963257,
+  "gradient_finite_difference": -0.022295862436294556
+}

@@ -1,0 +1,11 @@
+{
+  "arm": "correction_only",
+  "seed": 2,
+  "updates": 8000,
+  "cumulative_equation_updates": 16000,
+  "best_step": 8000,
+  "validation_equation_MSE": 5.4216750868363306e-05,
+  "training_seconds": 78.16540729199187,
+  "base_parameter_max_change": 0.0,
+  "runner_sha256": "84a502236fa1b67d19f78a764ada5ab3445d25203838212e5abd0f2646b0a5a5"
+}

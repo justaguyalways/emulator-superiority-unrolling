@@ -1,0 +1,11 @@
+{
+  "arm": "emulator_only",
+  "seed": 2,
+  "updates": 16000,
+  "cumulative_equation_updates": 16000,
+  "best_step": 16000,
+  "validation_equation_MSE": 5.2523821068461984e-05,
+  "training_seconds": 187.1316015830089,
+  "base_parameter_max_change": 0.2229381948709488,
+  "runner_sha256": "84a502236fa1b67d19f78a764ada5ab3445d25203838212e5abd0f2646b0a5a5"
+}

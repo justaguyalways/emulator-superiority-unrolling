@@ -1,0 +1,11 @@
+{
+  "arm": "joint",
+  "seed": 2,
+  "updates": 8000,
+  "cumulative_equation_updates": 16000,
+  "best_step": 8000,
+  "validation_equation_MSE": 5.514289114216808e-06,
+  "training_seconds": 157.856234167004,
+  "base_parameter_max_change": 0.08733777701854706,
+  "runner_sha256": "84a502236fa1b67d19f78a764ada5ab3445d25203838212e5abd0f2646b0a5a5"
+}

@@ -1,0 +1,94 @@
+{
+  "runs_completed": 9,
+  "cumulative_equation_updates_each": 16000,
+  "inference_contains_solver": false,
+  "primitive_names": [
+    "add",
+    "broadcast_in_dim",
+    "concatenate",
+    "convert_element_type",
+    "custom_jvp_call",
+    "div",
+    "dot_general",
+    "gather",
+    "gt",
+    "iota",
+    "max",
+    "mul",
+    "neg",
+    "pjit",
+    "reduce_sum",
+    "reshape",
+    "rsqrt",
+    "select_n",
+    "slice",
+    "square",
+    "squeeze",
+    "sub",
+    "tanh",
+    "transpose"
+  ],
+  "parameter_changes": [
+    {
+      "arm": "joint",
+      "seed": 0,
+      "selected_base_parameter_max_change": 0.10061780363321304
+    },
+    {
+      "arm": "joint",
+      "seed": 1,
+      "selected_base_parameter_max_change": 0.1112225130200386
+    },
+    {
+      "arm": "joint",
+      "seed": 2,
+      "selected_base_parameter_max_change": 0.08733777701854706
+    },
+    {
+      "arm": "correction_only",
+      "seed": 0,
+      "selected_base_parameter_max_change": 0.0
+    },
+    {
+      "arm": "correction_only",
+      "seed": 1,
+      "selected_base_parameter_max_change": 0.0
+    },
+    {
+      "arm": "correction_only",
+      "seed": 2,
+      "selected_base_parameter_max_change": 0.0
+    },
+    {
+      "arm": "emulator_only",
+      "seed": 0,
+      "selected_base_parameter_max_change": 0.29193204641342163
+    },
+    {
+      "arm": "emulator_only",
+      "seed": 1,
+      "selected_base_parameter_max_change": 0.2324257642030716
+    },
+    {
+      "arm": "emulator_only",
+      "seed": 2,
+      "selected_base_parameter_max_change": 0.2229381948709488
+    }
+  ],
+  "reference_trajectory_max_residual": 5.428990590417015e-13,
+  "all_forecasts_finite": true,
+  "gradient_preflight": {
+    "joint": {
+      "base_gradient_norm": 0.04717997461557388,
+      "correction_gradient_norm": 0.006767733488231897
+    },
+    "correction_only": {
+      "base_gradient_norm": 0.0,
+      "correction_gradient_norm": 0.006767726503312588
+    },
+    "emulator_only": {
+      "base_gradient_norm": 6.292591094970703,
+      "correction_gradient_norm": 0
+    }
+  }
+}

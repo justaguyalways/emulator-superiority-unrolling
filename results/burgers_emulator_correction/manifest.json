@@ -1,0 +1,11 @@
+{
+  "src/burgers_emulator_correction.py": "dedcd2b43fef085a190fde26fb3d44a652d3a372f24543de22aa4886155fc303",
+  "src/analyze_emulator_correction.py": "6389d595bc07e1945bc56826505de428fa584118b99f2b23e948ee1f7c602a45",
+  "src/verify_emulator_correction.py": "d65ca0f6800236740e05dc8917d2a92516b821c45d329dfb29024e8e01ebc33f",
+  "src/burgers_correction.py": "b5c9edbec470c6fa60217475cfc36750cb3467091bc74e44355aff3e4f7ac00c",
+  "src/burgers_frozen_certificate.py": "0a506aa189f986d964c5acb6beca6933cbe3c602b4a7863275f1b5f68bf5cf50",
+  "results/burgers_emulator_correction/evaluation.npz": "9df8f1af2693eb5748ed4067bd105cfc0583f04ee271ed4fb903647c87bd8234",
+  "results/burgers_emulator_correction/seed2/model.eqx": "0f974dcd725db428d27facaf30fd83b37d8c339292d7cbde800113266ce587c7",
+  "results/burgers_emulator_correction/seed0/model.eqx": "87aa42d44f2b4eca549724277eb333327423844ad55315add1e528dd3f9960dc",
+  "results/burgers_emulator_correction/seed1/model.eqx": "237e56266ef4e49757a947356a9c54f22480fee9937d4925ecc851714219d0ca"
+}

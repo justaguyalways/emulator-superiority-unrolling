@@ -184,3 +184,21 @@ source/data/model hashes, score reconstruction, full-field projection identity,
 and spectral energy consistency. Final weights, optimizer checkpoints, data,
 losses, per-example metrics, and the executed numerical sources are retained.
 Checkpoint resumption was validated against uninterrupted Adam updates.
+
+
+## Correction and joint-training experiments
+
+The [six-page report](reports/Emulator_Correction_Experiments.pdf) explains the
+intuition, equations, experimental setup and results of the five follow-up studies.
+
+| Study | Results |
+|---|---|
+| Certifying frozen Burgers predictions | [Results and certificate](results/burgers_frozen_certificate/RESULTS.md) |
+| Correcting the Burgers solver | [Results](results/burgers_correction/RESULTS.md) |
+| Correcting a frozen Burgers emulator | [Results](results/burgers_emulator_correction/RESULTS.md) |
+| Jointly training the Burgers emulator and correction | [Matched comparisons](results/burgers_joint/RESULTS.md) |
+| Transferring joint training to 2D forced flow | [Results and limits](results/turbulence_joint/RESULTS.md) |
+
+Each study retains its trained weights, predictions, numerical checks and timing
+records. The experiment scripts and report exporters are in `src/`. The combined
+report can be rebuilt with `.venv/bin/python src/export_correction_report.py`.

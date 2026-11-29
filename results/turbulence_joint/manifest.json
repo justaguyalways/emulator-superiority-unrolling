@@ -1,0 +1,20 @@
+{
+  "src/turbulence_joint.py": "483a8aa989cca62c33bba8ad4f3539de3ae4f6bfb780945d5b59f869faebcfc2",
+  "src/analyze_turbulence_joint.py": "3062f3fb9423ddacb84cbf4a810ea677bd28e403dd74d76ec01a0429a6f6339c",
+  "results/turbulence_joint/test/coarse.npz": "36dd6e6e99f722315ab007bc0428e5a46271146c62722d69757ec7d3cb23399e",
+  "results/turbulence_joint/test/reference.npz": "ebd9407303ed6cb11861c77f254cf57f8fcb38765edaa15cd41d191f7a4b05b1",
+  "src/verify_turbulence_joint.py": "905305c0a69b0a8c4d726beabf4c4d3503d3b1d74dee34282bd7c34a48bf89e4",
+  "src/benchmark_turbulence_joint.py": "7e1de7ef904c0424b690f9b0298280e54fb6d02511a7f5105e3105c2c087ccc0",
+  "results/turbulence_joint/joint_seed2/model.eqx": "72ca341976a98d13add0fe3a8ec70504eee6c651fc5d247e5133863c16601587",
+  "results/turbulence_joint/correction_only_seed2/model.eqx": "c22323f1f86a6e20f7e51119e3bba95b9639da0eb9609dd45dc455dd56438c1e",
+  "results/turbulence_joint/emulator_only_seed2/model.eqx": "d0aa112553df6c29a0d3a7f023c12163de28ac850825663baa3d421e5280dd2e",
+  "results/turbulence_joint/pre_seed0/model.eqx": "c00bd56e65d96964ec2ffc158da96cdda7d7132957aa2db466930b561e6763a3",
+  "results/turbulence_joint/pre_seed1/model.eqx": "40791a60477f5ad44aed42b5f2ba42cd30d44db6dff188f956adbde38b94a0ff",
+  "results/turbulence_joint/joint_seed1/model.eqx": "2b1b79b03749f86bab3823321e5669d4c361a7451eea9a9b8dbef6b22f639f35",
+  "results/turbulence_joint/correction_only_seed1/model.eqx": "4388c43257a06ef90f6e4613be008acac3dbd2d2779c8dd40d0fc6737d45befa",
+  "results/turbulence_joint/emulator_only_seed0/model.eqx": "4ef6f8f32beee7e6c1eb5c249358790181a295c81a908f683745710bc45219dd",
+  "results/turbulence_joint/emulator_only_seed1/model.eqx": "9d63e12e685d5b10444ecaee358f6e8a3e60b416e784e199bf86dd958b582623",
+  "results/turbulence_joint/joint_seed0/model.eqx": "6a3fa9ddb4fcc18b73de8c56ff73ad9ae24d9f1e62028a4bebd086a876faf35b",
+  "results/turbulence_joint/correction_only_seed0/model.eqx": "066c03d7c622267f25b0b5001654dfc4195a0499d561ae254363a175b5b913d9",
+  "results/turbulence_joint/pre_seed2/model.eqx": "907085f38aef4df8100bf6f351acba34b77b067a02897f5e38d5a09743ba023d"
+}

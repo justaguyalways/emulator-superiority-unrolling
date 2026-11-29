@@ -1,0 +1,20 @@
+{
+  "test_seed": 20261203,
+  "primary_flows": 32,
+  "primary_steps": 20,
+  "long_first_flows": 8,
+  "long_steps": 100,
+  "training_dataset": 1101,
+  "initializations": [
+    0,
+    1,
+    2
+  ],
+  "phase_updates": 2000,
+  "cumulative_updates": 4000,
+  "correction_parameters": 953,
+  "source_sha256": "483a8aa989cca62c33bba8ad4f3539de3ae4f6bfb780945d5b59f869faebcfc2",
+  "old_core_sha256": "4cdc759aa5bc1d18121efb1bbec71d0b6619e8c8e64e82c02e4d4e5b9e55a540",
+  "device": "[CpuDevice(id=0)]",
+  "source_reference": "Existing Exponax implementation verified in preflight"
+}

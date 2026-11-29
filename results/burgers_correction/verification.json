@@ -1,0 +1,7 @@
+{
+  "independent_scipy_root_cases": 10,
+  "max_reference_difference": 9.937606293419776e-13,
+  "comparisons": 600,
+  "incorrect_accepts": 0,
+  "all_three_budgets_completed": true
+}

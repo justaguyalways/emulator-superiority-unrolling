@@ -1,0 +1,14 @@
+{
+  "joint": {
+    "base_gradient_norm": 0.04717997461557388,
+    "correction_gradient_norm": 0.006767733488231897
+  },
+  "correction_only": {
+    "base_gradient_norm": 0.0,
+    "correction_gradient_norm": 0.006767726503312588
+  },
+  "emulator_only": {
+    "base_gradient_norm": 6.292591094970703,
+    "correction_gradient_norm": 0
+  }
+}

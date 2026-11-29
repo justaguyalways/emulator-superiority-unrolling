@@ -1,0 +1,10 @@
+{
+  "rhs_native_max_difference": 9.5367431640625e-06,
+  "teacher_collocation_residual_RMS": 0.004743152763694525,
+  "refined_time_collocation_residual_RMS": 0.0033501815050840378,
+  "teacher_refined_step_RMSE": 0.0012823514407500625,
+  "analytic_shear_residual_RMS": 1.4720826868597214e-07,
+  "gradient_norm": 0.005149360280483961,
+  "directional_finite_difference": 0.0051485407166182995,
+  "note": "Pilot coarse flows only. No fine references used. Collocation has its own time discretization error."
+}

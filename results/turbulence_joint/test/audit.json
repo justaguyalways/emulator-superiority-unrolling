@@ -1,0 +1,12 @@
+{
+  "test_seed": 20261203,
+  "flows": 32,
+  "primary_steps": 20,
+  "extended_first_flows": 8,
+  "extended_steps": 100,
+  "reference_grid": 96,
+  "refinement_grid": 128,
+  "refinement_fraction_of_teacher_gap": 0.0007255073287524283,
+  "coarse_sha256": "36dd6e6e99f722315ab007bc0428e5a46271146c62722d69757ec7d3cb23399e",
+  "reference_sha256": "ebd9407303ed6cb11861c77f254cf57f8fcb38765edaa15cd41d191f7a4b05b1"
+}

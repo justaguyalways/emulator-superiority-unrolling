@@ -1,0 +1,24 @@
+{
+  "timing_ms": {
+    "P1_ms": 0.5854170012753457,
+    "P2_ms": 0.8685829816386104,
+    "P4_ms": 1.373999984934926,
+    "correction_seed0_ms": 0.7348750077653676,
+    "correction_seed1_ms": 0.7194579811766744,
+    "correction_seed2_ms": 0.7060829957481474
+  },
+  "reference_iterations": 107,
+  "reference_residual_max": 3.2318592246838307e-13,
+  "test_seed": 20261130,
+  "test_waves": 200,
+  "rollout_waves": 100,
+  "rollout_steps": 20,
+  "train_seed": 310,
+  "validation_seed": 311,
+  "training_waves": 500,
+  "validation_waves": 100,
+  "training_teacher_horizon": 20,
+  "training_target": "Nonlinear discrete equation residual only",
+  "devices": "[CpuDevice(id=0)]",
+  "source_sha256": "b5c9edbec470c6fa60217475cfc36750cb3467091bc74e44355aff3e4f7ac00c"
+}

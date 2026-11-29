@@ -1,0 +1,11 @@
+{
+  "updates": 8000,
+  "best_step": 8000,
+  "validation_equation_MSE": 5.829057772643864e-05,
+  "total_training_seconds": 27.80612883300637,
+  "parameters": 6433,
+  "frozen_path": "results/extension_2026_11_22/runs/burg_g20.2_d-8_fd-1.0-1_UNet_sup_N1_H1_s0-10-20-30_09e6afd2a7/model.eqx",
+  "frozen_sha256": "3a78e63cb87112ee136fdf1f9875cb41e2907c03c8bdaffaaf38894a584ad6d6",
+  "training_data_sha256": "e1deb5ddf1c09a47449d5d3aa09772f58970a3092a88ffccc8ff05c90b697ca0",
+  "runner_sha256": "dedcd2b43fef085a190fde26fb3d44a652d3a372f24543de22aa4886155fc303"
+}

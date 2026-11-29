@@ -1,0 +1,21 @@
+{
+  "test_seed": 20261202,
+  "one_step_waves": 200,
+  "forecast_waves": 100,
+  "forecast_steps": 20,
+  "data_sha256": "e1deb5ddf1c09a47449d5d3aa09772f58970a3092a88ffccc8ff05c90b697ca0",
+  "training_seed": 310,
+  "validation_seed": 311,
+  "updates": "16000 cumulative per arm",
+  "base_peak_lr": 0.0001,
+  "correction_peak_lr": 0.0003,
+  "fine_training_labels": 0,
+  "runner_sha256": "84a502236fa1b67d19f78a764ada5ab3445d25203838212e5abd0f2646b0a5a5",
+  "device": "[CpuDevice(id=0)]",
+  "initial_source_sha256": "722a73f1ca7ddbf1cc62367f6fa1f7584861cf4c0032a5ba063716c64ba18264",
+  "dependencies": {
+    "burgers_correction.py": "b5c9edbec470c6fa60217475cfc36750cb3467091bc74e44355aff3e4f7ac00c",
+    "burgers_emulator_correction.py": "dedcd2b43fef085a190fde26fb3d44a652d3a372f24543de22aa4886155fc303",
+    "fast_models.py": "d28448c8abe06bc274d50ff7f5f317aed89eb1981edb5631c3b7fb0f81f2de91"
+  }
+}

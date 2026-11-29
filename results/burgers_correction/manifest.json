@@ -1,0 +1,11 @@
+{
+  "src/burgers_correction.py": "b5c9edbec470c6fa60217475cfc36750cb3467091bc74e44355aff3e4f7ac00c",
+  "src/burgers_frozen_certificate.py": "0a506aa189f986d964c5acb6beca6933cbe3c602b4a7863275f1b5f68bf5cf50",
+  "src/emusup.py": "d1ea2fe6c99a4b4fc0967bf218952e0d269d8a91b06d3c29b8f79ceb47cc3959",
+  "src/analyze_burgers_correction.py": "fc4d1fbd2049c1f5131607c14690bab717f0696d74f7f451f9ae8b395d291c7a",
+  "results/burgers_correction/teacher_data.npz": "e1deb5ddf1c09a47449d5d3aa09772f58970a3092a88ffccc8ff05c90b697ca0",
+  "results/burgers_correction/evaluation_data.npz": "0147626ef467c34d9bcef2bc387c79ed3257e68b73e616961c7c99bade2f9948",
+  "results/burgers_correction/seed2/model.eqx": "89327ddfe781b43ef86429ffadbb5f0ea3199539331603adcf5b5a390b9a223a",
+  "results/burgers_correction/seed0/model.eqx": "c64e7ff15b87831bd02363609a188e8e2038ee00bae35474658a4420c94a8021",
+  "results/burgers_correction/seed1/model.eqx": "aac7ec2a3fa3c66038f0be9b0eb7068fd58c9537b2d32cd5ed1ef678b51d2155"
+}

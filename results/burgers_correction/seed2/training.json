@@ -1,0 +1,9 @@
+{
+  "seed": 2,
+  "updates": 8000,
+  "best_step": 7500,
+  "validation_equation_MSE": 1.3304470485309139e-05,
+  "training_seconds": 25.60235204201308,
+  "parameters": 6433,
+  "source_sha256": "b5c9edbec470c6fa60217475cfc36750cb3467091bc74e44355aff3e4f7ac00c"
+}

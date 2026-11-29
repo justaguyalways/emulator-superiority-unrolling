@@ -1,0 +1,16 @@
+{
+  "seed": 2,
+  "arm": "emulator_only",
+  "updates": 4000,
+  "cumulative_updates": 4000,
+  "best_step": 3600,
+  "validation_equation_MSE": 0.00029391666816991346,
+  "seconds": 40.911265875038225,
+  "base_parameter_max_change": 0.028577148914337158,
+  "base_sha256": "a8e5a37ffa3b61ffc2059dd421ff13f508fa5257b9c29d489768bf4f3b3aaa9a",
+  "scale": 3.694880962371826,
+  "data_sha256": "c78408150d036edc56cb802c446c3e7c6af26b9d528cbbba59fd2e9a5680c897",
+  "source_sha256": "483a8aa989cca62c33bba8ad4f3539de3ae4f6bfb780945d5b59f869faebcfc2",
+  "objective": "Hermite-Simpson residual of projected 32-grid Navier-Stokes",
+  "training_information": "Rough-solver states and governing equation. No fine labels."
+}

@@ -1,0 +1,39 @@
+{
+  "test_seed": 20261201,
+  "test_waves": 200,
+  "rollout_waves": 100,
+  "rollout_steps": 20,
+  "training_seed": 310,
+  "validation_seed": 311,
+  "training_pairs": 10000,
+  "validation_pairs": 2000,
+  "fine_training_targets": 0,
+  "updates_per_model": 8000,
+  "models": 3,
+  "inference": "Frozen UNet followed by learned correction; no solver call",
+  "frozen_models": [
+    {
+      "seed": 0,
+      "frozen_hash_unchanged": true,
+      "fused_max_difference": 8.940696716308594e-08
+    },
+    {
+      "seed": 1,
+      "frozen_hash_unchanged": true,
+      "fused_max_difference": 1.1920928955078125e-07
+    },
+    {
+      "seed": 2,
+      "frozen_hash_unchanged": true,
+      "fused_max_difference": 8.940696716308594e-08
+    }
+  ],
+  "runner_sha256": "dedcd2b43fef085a190fde26fb3d44a652d3a372f24543de22aa4886155fc303",
+  "dependencies_sha256": {
+    "burgers_correction.py": "b5c9edbec470c6fa60217475cfc36750cb3467091bc74e44355aff3e4f7ac00c",
+    "fast_models.py": "d28448c8abe06bc274d50ff7f5f317aed89eb1981edb5631c3b7fb0f81f2de91",
+    "emusup.py": "d1ea2fe6c99a4b4fc0967bf218952e0d269d8a91b06d3c29b8f79ceb47cc3959"
+  },
+  "device": "[CpuDevice(id=0)]",
+  "reference_residual_max": 3.036459972349803e-13
+}

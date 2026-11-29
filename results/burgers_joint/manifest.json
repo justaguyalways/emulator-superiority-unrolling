@@ -1,0 +1,16 @@
+{
+  "src/burgers_joint.py": "84a502236fa1b67d19f78a764ada5ab3445d25203838212e5abd0f2646b0a5a5",
+  "src/analyze_burgers_joint.py": "9ecf5dbe2f299d9269b19f4064c437661063ae91705d01dffbc72cc8a2be4930",
+  "results/burgers_joint/evaluation.npz": "aa8b83030c1300c25cd31890db21d919b64fb7b006e884f8b4683c1b33b1ad83",
+  "results/burgers_joint/source_before_freeze_fix.py": "722a73f1ca7ddbf1cc62367f6fa1f7584861cf4c0032a5ba063716c64ba18264",
+  "src/verify_burgers_joint.py": "0348061d19ade5dba0e43a8c0643405d89a19369013f8eea7c3dd2c23618b280",
+  "results/burgers_joint/joint_seed2/model.eqx": "326e3046947f74e26d6a173ebe6788c8a2fbb845745b9486238668b3a1952237",
+  "results/burgers_joint/correction_only_seed2/model.eqx": "63f8c753bf4ee26902470eae45eee9c5400242f0c10e011b10f5ac8a7842314c",
+  "results/burgers_joint/emulator_only_seed2/model.eqx": "e73a295c6b112d73a1c0a0cb79a3a7ca76c0d6194cdcf92961b67211aab651bb",
+  "results/burgers_joint/joint_seed1/model.eqx": "63bc430e792288fedc974b516031eeb1490195c9d37af70467802db6043c127d",
+  "results/burgers_joint/correction_only_seed1/model.eqx": "39f96db04d3f6a795158e4befc3f65bfc4d0aecc079adf1e6cf3e732d4e91fdd",
+  "results/burgers_joint/emulator_only_seed0/model.eqx": "1bbe9dba7c5d6efb5e6bb9eeb990723ec15eec51047ec9ddcb528ed209fd8399",
+  "results/burgers_joint/emulator_only_seed1/model.eqx": "f785480d6d14de864859ce3cae580b8bda38ecd99684a30578dcd68e64e411bb",
+  "results/burgers_joint/joint_seed0/model.eqx": "680caf8ced750c4853382f6f5aed2d186ec3c4e1dbb2904f0689332460508343",
+  "results/burgers_joint/correction_only_seed0/model.eqx": "8f60c0f9e9269824ab87912a8713c92b601f8359463e71a9b428910935b0c131"
+}
