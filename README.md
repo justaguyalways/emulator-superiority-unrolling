@@ -1,7 +1,16 @@
 # Does neural emulator superiority survive unrolled training?
 
 CMU 10-749 "AI for Scientific Computing" (Fall 2026), course project.
-Poornash Anandan Sangeetha (`aanandan`) and Abhinav Raghuvanshi (`araghuva`).
+Abhinav Raghuvanshi (`araghuva`) and Poornash Anandan (`aanandan`).
+
+[Final course report (PDF)](reports/final_report.pdf) · [LaTeX source](reports/final_report.tex)
+
+The final report covers advection, Burgers and two-dimensional forced flow. It
+includes the per-input certificate, the matched training comparisons and the CPU
+timings. From the repository root, build it with
+`cd reports && latexmk -pdf final_report.tex` or `cd reports && tectonic final_report.tex`.
+The bibliography is embedded in the source. Figure 1 uses the tracked amplitude
+stress plot and falls back to its tabulated values when the source is used alone.
 
 Reproduction-with-extension of Koehler & Thuerey, *Neural Emulator Superiority: When
 Machine Learning for PDEs Surpasses its Training Data* (NeurIPS 2025, arXiv:2510.23111).
@@ -202,3 +211,46 @@ intuition, equations, experimental setup and results of the five follow-up studi
 Each study retains its trained weights, predictions, numerical checks and timing
 records. The experiment scripts and report exporters are in `src/`. The combined
 report can be rebuilt with `.venv/bin/python src/export_correction_report.py`.
+
+
+### Reproducing the final report's correction results
+
+Use a fresh clone for reevaluation. The scripts write measurements into the
+corresponding results directories, and CPU timings depend on the machine.
+From the repository root, set up the pinned environment and the upstream 1D source
+(the 2D simulation generates its own data):
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-extension.txt
+mkdir -p repos
+git clone https://github.com/tum-pbs/emulator-superiority repos/emulator-superiority
+git -C repos/emulator-superiority checkout 461eb07d2714c958d43d4821abc78f2d31efff97
+```
+
+The [Burgers](results/burgers_joint/results.csv) and
+[2D](results/turbulence_joint/results.csv) tables contain one row per method and
+seed. The headline learned scores in Tables 2 and 4 are medians over the three
+seed rows for the named method. For new measurements from the archived models:
+
+```sh
+python src/burgers_joint.py
+python src/verify_burgers_joint.py
+python src/analyze_burgers_joint.py
+
+python src/turbulence_joint.py evaluate
+python src/benchmark_turbulence_joint.py
+python src/verify_turbulence_joint.py
+python src/analyze_turbulence_joint.py
+```
+
+The Burgers runner reuses completed training checkpoints. To reproduce the
+experimental sequence, use the 1D and 2D pretraining commands above, followed
+by the commands in the five linked study records. The Burgers correction runner
+generates the training and validation states from seeds 310 and 311 when its
+teacher-data cache is absent. The 2D transfer runner provides `test-data` for
+the fresh-flow reference set and `train --arm ... --seed ...` for each training
+phase. The records identify which checkpoints initialize each arm. Data,
+weights and recorded machine timings for both joint comparisons are included in
+the repository.
