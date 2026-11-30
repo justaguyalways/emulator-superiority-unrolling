@@ -5,12 +5,14 @@ Abhinav Raghuvanshi (`araghuva`) and Poornash Anandan (`aanandan`).
 
 [Final course report (PDF)](reports/final_report.pdf) · [LaTeX source](reports/final_report.tex)
 
-The final report covers advection, Burgers and two-dimensional forced flow. It
-includes the per-input certificate, the matched training comparisons and the CPU
-timings. From the repository root, build it with
-`cd reports && latexmk -pdf final_report.tex` or `cd reports && tectonic final_report.tex`.
-The bibliography is embedded in the source. Figure 1 uses the tracked amplitude
-stress plot and falls back to its tabulated values when the source is used alone.
+The report uses the NeurIPS 2026 preprint style and includes all three figures.
+From the repository root, build it with `cd reports && latexmk -pdf final_report.tex`
+or `cd reports && tectonic final_report.tex`. The style file is included beside the
+source, and references are embedded. The advection plot is archived in the
+November 22 extension. To rebuild the Burgers accuracy and speed plot and the 2D
+vorticity error maps from saved results, run
+`.venv/bin/python src/plot_final_report.py` from the repository root.
+[NeurIPS 2026 author kit](https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip).
 
 Reproduction-with-extension of Koehler & Thuerey, *Neural Emulator Superiority: When
 Machine Learning for PDEs Surpasses its Training Data* (NeurIPS 2025, arXiv:2510.23111).
@@ -231,7 +233,7 @@ git -C repos/emulator-superiority checkout 461eb07d2714c958d43d4821abc78f2d31eff
 
 The [Burgers](results/burgers_joint/results.csv) and
 [2D](results/turbulence_joint/results.csv) tables contain one row per method and
-seed. The headline learned scores in Tables 2 and 4 are medians over the three
+seed. The headline learned scores for the two joint-training experiments are medians over the three
 seed rows for the named method. For new measurements from the archived models:
 
 ```sh
