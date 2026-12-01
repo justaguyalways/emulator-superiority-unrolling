@@ -36,7 +36,7 @@ For test field $x_j$, let $M^t(x_j)$ denote a $t$-step forecast and $y^*_{jt}$ i
  R_H(M)=\frac{\sum_j\sum_{t=1}^H e_{jt}(M)}{\sum_j\sum_{t=1}^He_{jt}(S)} .
  \label{eq:metric}
 \end{equation}
-The sums cover all test fields and steps $1{:}H$. Advection and Burgers correction use ordinary RMSE; Burgers imitation and 2D use normalized errors $e_{jt}/\rms(y^*_{jt})$. Accuracy improves when $R_H<1$. Inference speedup is $T_S/T_M>1$ for a faster method, measured at matched horizons and batch sizes.
+The sums cover all test fields and steps $1{:}H$. Advection and Burgers correction use RMSE; Burgers imitation and 2D normalize $e_{jt}$ by $\rms(y^*_{jt})$. Interpret $R_H<1$ as higher accuracy and $T_S/T_M>1$ as faster inference, at matched horizons and batch sizes.
 
 \section{Unrolled imitation and amplitude robustness}
 Linear advection, $u_t+c u_x=0$, has solution $u(x,t)=u(x-ct,0)$. We use 100 periodic points and first-order upwind teachers: explicit at Courant number 0.9 and implicit at 3.0. Both damp amplitude and advance different physical times per step. A local convolutional network (ConvNet) and a Fourier neural operator (FNO) train on 300 single-mode, random-phase waves for 10,000 Adam updates with batch size 32.
@@ -57,7 +57,19 @@ For $N>1$, early prediction errors affect subsequent loss terms. A solver-in-the
 \label{fig:advection}
 \end{figure}
 
-On ten held-out unit-amplitude waves, increasing $N$ from 1 to 5 improved the explicit ConvNet's $R_{100}$ from 0.454 to 0.280 under unit-amplitude training, but worsened it from 0.639 to 0.927 under amplitudes sampled uniformly from $[0.5,1.5]$. At test amplitudes 0.95 and 1.05, the fixed-amplitude five-step model's median ratios rose to 5.439 and 5.192 (Fig.~\ref{fig:advection}).
+The explicit ConvNet's median $R_{100}$ depends on both unrolling and amplitude (Fig.~\ref{fig:advection}). The unit-amplitude test uses ten held-out waves:
+\begin{center}
+\begin{tabular}{lcrr}
+\toprule
+Training amplitude & Test amplitude & $N=1$ & $N=5$\\
+\midrule
+$1$ & $1$ & 0.454 & 0.280\\
+Uniform on $[0.5,1.5]$ & $1$ & 0.639 & 0.927\\
+$1$ & $0.95$ & --- & 5.439\\
+$1$ & $1.05$ & --- & 5.192\\
+\bottomrule
+\end{tabular}
+\end{center}
 
 Two controls isolate potential confounds. First, impose amplitude homogeneity on the learned map for nonzero $x$:
 \[
@@ -71,9 +83,9 @@ Inputs contain one Fourier mode plus a mean offset, normalized to unit maximum a
 \paragraph{Governing equation and discretization.}
 Viscous Burgers flow satisfies
 \[
- \frac{\partial u}{\partial t}
- +u\frac{\partial u}{\partial \xi}
- =\nu\frac{\partial^2u}{\partial \xi^2},
+ \underbrace{\frac{\partial u}{\partial t}}_{\text{change over time}}
+ +\underbrace{u\frac{\partial u}{\partial \xi}}_{\text{nonlinear transport}}
+ =\underbrace{\nu\frac{\partial^2u}{\partial \xi^2}}_{\text{viscous smoothing}},
 \]
 where $u$ is velocity, $\xi$ is position and $\nu$ is viscosity. Nonlinear transport steepens gradients; viscosity smooths them. Below, $x,y\in\mathbb R^{60}$ denote the current and next grid states.
 
@@ -93,7 +105,13 @@ Starting from $y^{(0)}=x$, Picard iteration freezes coefficients at the latest g
  -b_i(y^{(k)})y_{i+1}^{(k+1)}=x_i.
  \label{eq:picard}
 \end{equation}
-The teacher returns $S(x)=y^{(1)}$, generally leaving $B(S(x);x)\ne0$. The correction reference iterates in double precision until $\|y^{(k+1)}-y^{(k)}\|_\infty<10^{-13}$. Throughout these iterations, $x$ stays fixed: iteration refines one time step; a rollout advances time by feeding each accepted state into the next step. One-step comparisons share the same input. These experiments measure discrete-solve accuracy; continuum accuracy requires spatial refinement.
+The teacher stops after one iteration; the correction reference converges in double precision:
+\[
+ \underbrace{S(x)=y^{(1)}}_{\text{one linear solve}},\qquad
+ \underbrace{y^*(x)\approx y^{(K+1)},\quad
+ \|y^{(K+1)}-y^{(K)}\|_\infty<10^{-13}}_{\text{repeat solves until convergence}}.
+\]
+Picard iterations keep $x$ fixed and refine one time step; a rollout advances time via $x_{t+1}=M(x_t)$. Usually $B(S(x);x)\ne0$. One-step comparisons share the same input and measure discrete-solve accuracy; continuum accuracy requires spatial refinement.
 
 \paragraph{Certificate and proof.}
 Let $s=S(x)$ and $m=E_\theta(x)$. Given a box $Q=\prod_i[L_i,U_i]$ enclosing every discrete solution, define the error gap
@@ -102,7 +120,14 @@ Let $s=S(x)$ and $m=E_\theta(x)$. Given a box $Q=\prod_i[L_i,U_i]$ enclosing eve
       =\sum_i(s_i-m_i)(s_i+m_i-2y_i).
  \label{eq:cert}
 \end{equation}
-Since $D$ is affine, its minimum on $Q$ occurs at $q_i=U_i$ if $s_i\ge m_i$, and $q_i=L_i$ otherwise. Hence $D(q)>0$ certifies smaller emulator RMSE for every enclosed solution. To initialize $Q$, rearrange Eq.~\eqref{eq:burgers}:
+Since $D$ is affine, its minimum on $Q$ occurs at the corner
+\[
+ q_i=\begin{cases}U_i,&s_i\ge m_i,\\L_i,&s_i<m_i,\end{cases}
+ \qquad
+ \underbrace{D(q)>0}_{\text{certificate}}
+ \ \Longrightarrow\ \underbrace{\|m-y^*\|_2<\|s-y^*\|_2}_{\text{emulator wins for every }y^*\in Q}.
+\]
+To initialize $Q$, rearrange Eq.~\eqref{eq:burgers}:
 \[
  y_i=(x_i+a_i y_{i-1}+b_i y_{i+1})/(1+a_i+b_i).
 \]
@@ -115,9 +140,17 @@ A global contraction test accepted no model on 100 fresh waves. With 64 interval
 \section{Burgers flow: residual-trained correction}
 \label{sec:correction}
 \paragraph{Residual objective.}
-For an initial guess $z$, define features $h(x,z)=[x,z,z-x,B(z;x)]\in\mathbb R^{60\times4}$ and train
+For an initial guess $z$, the four corrector channels are
+\[
+ h(x,z)=\big[\underbrace{x}_{\text{current state}},\,
+ \underbrace{z}_{\text{next-state guess}},\,
+ \underbrace{z-x}_{\text{predicted change}},\,
+ \underbrace{B(z;x)}_{\text{equation mismatch}}\big]\in\mathbb R^{60\times4}.
+\]
+We train the prediction to satisfy the discrete equation:
 \begin{align}
- \widehat y(x)&=z+0.1\,C_\phi(h(x,z)),\notag\\
+ \widehat y(x)&=\underbrace{z}_{\text{first guess}}
+                +\underbrace{0.1\,C_\phi(h(x,z))}_{\text{learned correction}},\notag\\
  \mathcal L_B&=\frac{1}{|\mathcal T|}\sum_{x\in\mathcal T}
                  \frac{1}{60}\sum_{i=1}^{60}B_i(\widehat y(x);x)^2.
  \label{eq:training}
@@ -153,7 +186,31 @@ Frozen U-Net & 0.2957 & 0.2940 & 0.302 & 0.551\\
 \end{table}
 
 \paragraph{Joint versus separate adaptation.}
-From each 8,000-update frozen-emulator pair, we update either $\phi$ alone or $(\theta,\phi)$ jointly for 8,000 additional steps. A third arm adapts the original U-Net alone against $\mathcal L_B$ for 16,000 updates. All arms share imitation pretraining, 16,000 residual updates, data, batch size and checkpoint selection; trainable parameter counts, learning-rate schedules and training time differ. The paired continuation isolates unfreezing at a fixed update budget.
+Table~\ref{tab:adaptation} tracks residual updates to U-Net weights $\theta$ and corrector weights $\phi$, after separate imitation pretraining. Corrector-only and joint continuation share the initial frozen pair; U-Net-only adaptation starts from the original pretrained U-Net.
+
+\begin{table}[htbp]
+\caption{Burgers adaptation: residual updates and median $R_{20}$ on the first 100 of 200 fresh waves. $k=1{,}000$; $(n_\theta,n_\phi)$ counts each network's updates; a dash means no continuation.}
+\label{tab:adaptation}
+\centering
+\begin{tabular}{lcccr}
+\toprule
+Model & First $8k$ & Next $8k$ & $(n_\theta,n_\phi)$ & $R_{20}$\\
+\midrule
+Frozen pair & $\phi$ & --- & $(0,8k)$ & 0.2778\\
+Corrector-only continuation & $\phi$ & $\phi$ & $(0,16k)$ & 0.2308\\
+U-Net-only adaptation & $\theta$ & $\theta$ & $(16k,0)$ & 0.1105\\
+Joint adaptation & $\phi$ & $(\theta,\phi)$ & $(8k,16k)$ & 0.0466\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Joint training minimizes one post-correction loss:
+\[
+ \min_{\theta,\phi}\ \mathcal L_B,\qquad
+ \widehat y_{\theta,\phi}(x)=E_\theta(x)
+       +0.1C_\phi\!\left(h(x,E_\theta(x))\right).
+\]
+The loss updates $\theta$ through both the first guess and corrector features, including $B(E_\theta(x);x)$. U-Net-only adaptation sets $\widehat y=E_\theta(x)$ in the same objective. Adapted arms share 16,000 residual-training steps, data, batch size and checkpoint selection; parameter counts, learning-rate schedules and training time differ. Paired continuation isolates unfreezing at a fixed update budget.
 
 \begin{figure}[htbp]
 \centering
@@ -162,7 +219,7 @@ From each 8,000-update frozen-emulator pair, we update either $\phi$ alone or $(
 \label{fig:burgers}
 \end{figure}
 
-On a new common test set, median $R_{20}$ over the first 100 of 200 waves was 0.2778 for the frozen pair, 0.2308 after corrector-only continuation, 0.1105 after U-Net-only adaptation and 0.0466 after joint adaptation (Fig.~\ref{fig:burgers}). Two and four Picard iterations scored 0.7086 and 0.4134. Joint models achieved median $R_1=0.0383$ over all 200 waves; every seed beat both matched learning alternatives on both metrics. Their $R_{20}$ ranged from 0.0437 to 0.0503, with 96--99 wins per 100 forecasts. Rollout gains are empirical; Eq.~\eqref{eq:cert} certifies only one step from a shared input.
+Joint adaptation gives the lowest error among these arms (Table~\ref{tab:adaptation}, Fig.~\ref{fig:burgers}); two and four Picard iterations scored $R_{20}=0.7086$ and 0.4134. Joint models achieved median $R_1=0.0383$ over all 200 waves; every seed beat both matched learning alternatives on both metrics. Their $R_{20}$ ranged from 0.0437 to 0.0503, with 96--99 wins per 100 forecasts. Rollout gains are empirical; Eq.~\eqref{eq:cert} certifies only one step from a shared input.
 
 Across 31 warmed, synchronized CPU calls, a joint step took 0.301 ms per wave versus 0.562 ms for the teacher. Compiled 20-step loops took 3.773 versus 6.648 ms; at batch size 64, forecast speedup fell to $0.65\times$. Timings include both networks and residual features, excluding training, optional certification and host transfers. A cyclic-banded solver could change the comparison with our dense linear solve.
 
@@ -171,10 +228,13 @@ We predict incompressible-flow vorticity $\omega$ on the periodic domain $[0,2\p
 
 With velocity $\mathbf v$ recovered from vorticity, the coarse operator is
 \begin{equation}
- F(w)=P\big[-\mathbf v(w)\cdot\nabla w+0.01\Delta w-0.1w-4\cos(4y)\big].
+ F(w)=P\big[\underbrace{-\mathbf v(w)\cdot\nabla w}_{\text{transport}}
+ +\underbrace{0.01\Delta w}_{\text{viscosity}}
+ -\underbrace{0.1w}_{\text{drag}}
+ -\underbrace{4\cos(4y)}_{\text{forcing}}\big].
  \label{eq:coarse}
 \end{equation}
-The terms represent transport, viscosity, drag and forcing. The teacher uses ten ETDRK2 substeps per recorded step $h=0.2$; a $96^2$ ETDRK4 reference starts from the same interpolated field. Refining to $128^2$ and doubling the substeps changed the primary resolved field by 0.073\% of the teacher--reference gap on the transfer test.
+The teacher uses ten ETDRK2 substeps per recorded step $h=0.2$; a $96^2$ ETDRK4 reference starts from the same interpolated field. Refining to $128^2$ and doubling the substeps changed the primary resolved field by 0.073\% of the teacher--reference gap on the transfer test.
 
 A width-16, four-block FNO trained on two independent sets of 128 flows, with three initializations per set and 12,000 updates per model. One- and four-step imitation used identical eight-step teacher trajectories, yielding median normalized vorticity $R_{20}=1.127$ and 1.160 on 64 held-out flows. All 12 models lost to the teacher. Temporal refinement on the $32^2$ grid gave 0.999; spatial refinement to $48^2$ gave 0.121, indicating dominant spatial error among these controls.
 
