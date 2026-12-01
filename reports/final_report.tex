@@ -17,29 +17,29 @@ Carnegie Mellon University\\
 \maketitle
 
 \begin{abstract}
-We test when a neural emulator can improve on its numerical teacher in both accuracy and inference speed. In advection, changing the height of a test wave by just 5\% can reverse an apparent advantage from unrolled training. In Burgers, a per-input test can certify when a frozen emulator beats its teacher, yet selecting those wins reduces average error by only 0.17\%. A larger gain comes from training a U-Net and a small correction network together against the nonlinear equation that the teacher solves only approximately. On fresh waves, their median 20-step error is 4.66\% of the teacher's error against a converged solution on the same grid. A single-wave CPU forecast is $1.76\times$ faster, although the advantage reverses at batch size 64. In 2D the joint model has 14.47\% more error and takes $3.16\times$ as long per single-flow forecast. Spatial refinement controls help explain the difference: the 2D training objective cannot observe the interactions lost on the coarse grid.
+We test when neural emulators surpass their numerical teachers in accuracy and inference speed. For advection, a 5\% change in wave amplitude can reverse an advantage from unrolled training. For Burgers, a per-input certificate identifies frozen-emulator wins, but selecting them reduces aggregate error by only 0.17\%. Jointly training a U-Net and a small corrector against the teacher's nonlinear discrete equation yields a larger gain: median 20-step error is 4.66\% of the teacher's error against a converged solution on the same grid. Single-wave CPU forecasts are $1.76\times$ faster; the advantage reverses at batch size 64. For 2D forced flow, joint training leaves 14.47\% more error than the teacher and costs $3.16\times$ as much per single-flow forecast. Spatial-refinement controls indicate a limitation of the coarse equation loss: it excludes interactions with unresolved modes.
 \end{abstract}
 
 \section{Introduction and related work}
-A numerical solver produces pairs of states: a field now and its predicted value one step later. An emulator learns the map between them. Perfect imitation would reproduce the solver's numerical error. An imperfect copy can sometimes do better. For example, when an upwind solver damps a traveling wave too quickly, an emulator that preserves a little more of its height can track the exact wave more closely. But a useful replacement must also keep that advantage on new inputs and cost less to run.
+A neural emulator $E_\theta$ approximates a numerical teacher's one-step map $S$. Exact imitation inherits the teacher's numerical error; imperfect imitation can partially compensate for it. For example, an emulator may preserve wave amplitude that an upwind solver excessively damps. A useful replacement must retain this accuracy advantage on unseen inputs while reducing inference cost.
 
-\paragraph{How the emulator is trained.}
-The network $E_\theta$ takes the current grid values and predicts the next state; $\theta$ denotes its adjustable weights. Initially, teacher-generated trajectories provide the targets. For one-step training, we minimize the mean squared difference between the network's next state and the teacher's. For $N$-step unrolled training, we feed each prediction back into the same network and sum the errors against the corresponding teacher states (Eq.~\ref{eq:unroll}). Backpropagation computes how the weights affect this loss through all $N$ steps, and an optimizer updates them. In Burgers, the initial U-Net has 27,193 parameters and is trained on 500 waves for 100,000 updates. Section~4 then adds a corrector: first only the corrector learns, with the emulator frozen; joint training subsequently updates both networks to reduce the corrected prediction's equation residual. Converged reference solutions are used for evaluation and supply no training labels.
+\paragraph{Training framework.}
+Teacher trajectories first supervise one-step or $N$-step autoregressive imitation (Eq.~\ref{eq:unroll}), with gradients propagated through all $N$ predictions. For Burgers, we then train a corrector with the emulator frozen, followed by joint adaptation against an equation residual (Section~\ref{sec:correction}). Converged references are used only for evaluation.
 
-Koehler and Thuerey~\cite{superiority} demonstrated that networks trained on coarse trajectories can outperform their teacher against a more accurate reference. We reproduced their 1D experiment using the APEBench stack~\cite{apebench} and tested whether longer unrolled losses preserve that advantage. We then asked whether we could recognize a win on a particular input and whether we could train a model to produce larger wins deliberately. Our training method builds on two established ideas. Solver-in-the-loop learning lets a correction interact with a differentiable simulator~\cite{sol}. Physics-informed neural operators train on equation constraints, potentially at finer resolution than the available data~\cite{pino}. Here we compare a solver correction, a frozen-emulator correction and joint training on the same coarse equation. A transfer to 2D tests where that choice of equation stops being informative.
+Koehler and Thuerey~\cite{superiority} showed that emulators trained on coarse trajectories can outperform their teachers against a more accurate reference. Using APEBench~\cite{apebench}, we reproduce their 1D experiment and test robustness to unrolling and amplitude shifts. We then study per-input certification and residual-trained correction. Related approaches include solver-in-the-loop learning with differentiable simulators~\cite{sol} and physics-informed neural operators trained on equation constraints~\cite{pino}. We compare solver correction, frozen-emulator correction and joint adaptation on the same coarse equation, then test transfer to 2D.
 
-\paragraph{What counts as better?}
-Let $M^t(x_j)$ be the result of applying method $M$ to test field $x_j$ repeatedly for $t$ steps, $S$ the teacher and $y^*_{jt}$ the reference. For $d$ grid values, define
+\paragraph{Evaluation metrics.}
+For test field $x_j$, let $M^t(x_j)$ denote a $t$-step forecast and $y^*_{jt}$ its reference. With $d$ grid values, define
 \begin{equation}
  \rms(v)=\sqrt{d^{-1}\textstyle\sum_i v_i^2},\quad
  e_{jt}(M)=\rms\!\left(M^t(x_j)-y^*_{jt}\right),\quad
  R_H(M)=\frac{\sum_j\sum_{t=1}^H e_{jt}(M)}{\sum_j\sum_{t=1}^He_{jt}(S)} .
  \label{eq:metric}
 \end{equation}
-Both sums cover all test fields and steps $1$ through $H$. Thus $R_{20}=0.2$ means one fifth of the teacher's error across the whole forecast. For normalized scores we first divide each error by $\rms(y^*_{jt})$. The 1D advection and Burgers correction studies use ordinary RMSE. The earlier Burgers imitation and 2D studies use normalized RMSE. We separately measure inference speedup $T_S/T_M$, where $T$ is the time for the same forecast and batch size. Accuracy improves below one and speed improves above one.
+The sums cover all test fields and steps $1{:}H$. Advection and Burgers correction use ordinary RMSE; Burgers imitation and 2D use normalized errors $e_{jt}/\rms(y^*_{jt})$. Accuracy improves when $R_H<1$. Inference speedup is $T_S/T_M>1$ for a faster method, measured at matched horizons and batch sizes.
 
-\section{Unrolled imitation and the role of wave height}
-For linear advection, $u_t+c u_x=0$, the exact wave $u(x,t)=u(x-ct,0)$ moves without changing height. We used 100 periodic points and first-order upwind teachers, explicit at Courant number 0.9 or implicit at 3.0. They damp the wave and cover different physical times per step. A local convolutional network (ConvNet) and a Fourier neural operator (FNO) learned from 300 single-mode waves with random phases, using 10,000 Adam updates and batches of 32.
+\section{Unrolled imitation and amplitude robustness}
+Linear advection, $u_t+c u_x=0$, has solution $u(x,t)=u(x-ct,0)$. We use 100 periodic points and first-order upwind teachers: explicit at Courant number 0.9 and implicit at 3.0. Both damp amplitude and advance different physical times per step. A local convolutional network (ConvNet) and a Fourier neural operator (FNO) train on 300 single-mode, random-phase waves for 10,000 Adam updates with batch size 32.
 
 For a teacher trajectory beginning at $x_0$, the $N$-step supervised training loss is
 \begin{equation}
@@ -48,89 +48,95 @@ For a teacher trajectory beginning at $x_0$, the $N$-step supervised training lo
                  \rms\big(\widehat x_k-S^k(x_0)\big)^2 .
  \label{eq:unroll}
 \end{equation}
-For $N=1$ the emulator sees its input only once. At $N=5$ an error in its first prediction also affects the next four terms. We tested a solver-in-the-loop variant that forms one-step teacher targets from model-generated states, with and without gradients through the solver. The original 137-run study reproduced the explicit-teacher FNO score at step 50 (0.42 versus the published 0.49). The controls below come from a separate 66-configuration cohort with three initializations per condition.
+For $N>1$, early prediction errors affect subsequent loss terms. A solver-in-the-loop variant instead forms one-step teacher targets from model-generated states, with or without gradients through the solver. The original 137-run study reproduced the explicit-teacher FNO score at step 50 (0.42; published: 0.49). The following controls use a separate 66-configuration cohort with three initializations per condition.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{../results/extension_2026_11_22/figures/amplitude_stress.pdf}
-\caption{Advection error against exact translation over 100 steps. With five-step training on waves of height one (right), the explicit ConvNet wins at exactly that height and loses after a 5\% shift in either direction. Training on varied heights gives a flatter response. The dashed horizontal line marks equal error.}
+\caption{Advection error against exact translation over 100 steps. The explicit ConvNet trained with five-step losses at unit amplitude (right) loses its advantage after a $\pm5\%$ amplitude shift. Varied-amplitude training reduces this sensitivity. Dashed line: equal error.}
 \label{fig:advection}
 \end{figure}
 
-On ten held-out unit-height waves, increasing $N$ from 1 to 5 improved the explicit ConvNet's $R_{100}$ from 0.454 to 0.280 when it trained only on unit-height waves. With training heights drawn uniformly from $[0.5,1.5]$, the same change worsened $R_{100}$ from 0.639 to 0.927. Figure~\ref{fig:advection} shows how fragile the larger nominal gain was. At test heights 0.95 and 1.05, the fixed-height five-step model's median ratios rose to 5.439 and 5.192.
+On ten held-out unit-amplitude waves, increasing $N$ from 1 to 5 improved the explicit ConvNet's $R_{100}$ from 0.454 to 0.280 under unit-amplitude training, but worsened it from 0.639 to 0.927 under amplitudes sampled uniformly from $[0.5,1.5]$. At test amplitudes 0.95 and 1.05, the fixed-amplitude five-step model's median ratios rose to 5.439 and 5.192 (Fig.~\ref{fig:advection}).
 
-Two controls separate effects that changing $N$ can confound. First, linear advection obeys a height-scaling rule. For nonzero $x$, imposing this rule on the learned map gives
+Two controls isolate potential confounds. First, impose amplitude homogeneity on the learned map for nonzero $x$:
 \[
  a=\|x\|_\infty,\qquad E_{\rm scaled}(x)=aE_\theta(x/a).
 \]
-The weights and first prediction on a unit-height wave stay fixed. Only subsequent predictions at other heights can change. This intervention moved the one-step explicit ConvNet's $R_{100}$ from 0.454 to 1.003. Second, we trained FNOs on windows from the same five-step trajectories for every $N$. For $N=1,2,5$, explicit-teacher median ratios were 0.257, 0.197 and 0.160; every paired seed improved. Implicit-teacher medians were 1.148, 1.160 and 1.171. Access to longer trajectories alone therefore cannot explain the explicit-teacher trend.
+This preserves the weights and first prediction on unit-amplitude inputs, but changes subsequent predictions at other amplitudes. The one-step explicit ConvNet's $R_{100}$ rose from 0.454 to 1.003. Second, train FNOs on windows from identical five-step trajectories for every $N$. For $N=1,2,5$, explicit-teacher median ratios were 0.257, 0.197 and 0.160, with improvement in every paired seed; implicit-teacher medians were 1.148, 1.160 and 1.171. Longer trajectory coverage alone therefore does not explain the explicit-teacher trend.
 
 \section{Burgers flow: certifying individual wins}
-In Burgers flow, transport speed depends on the field, so a smooth wave can steepen. Our inputs have one Fourier mode plus a mean offset and unit maximum absolute height on a 60-point periodic grid. Earlier imitation runs trained a 27,193-parameter U-Net on 500 waves for 100,000 updates. Increasing $N$ from 1 to 5 reduced the median normalized $R_{20}$ from 1.893 to 1.015. All three five-step seeds still exceeded one. Here the longer loss also supplied later teacher states.
+Inputs contain one Fourier mode plus a mean offset, normalized to unit maximum absolute amplitude on a 60-point periodic grid. A 27,193-parameter U-Net trained on 500 waves for 100,000 updates. Increasing $N$ from 1 to 5 reduced median normalized $R_{20}$ from 1.893 to 1.015; all three five-step seeds still exceeded one. This comparison also gives longer losses access to later teacher states.
 
-\paragraph{From the PDE to a grid equation.}
-The continuous viscous Burgers equation is
+\paragraph{Governing equation and discretization.}
+Viscous Burgers flow satisfies
 \[
  \frac{\partial u}{\partial t}
  +u\frac{\partial u}{\partial \xi}
  =\nu\frac{\partial^2u}{\partial \xi^2},
 \]
-where $u(\xi,t)$ is velocity, $\xi$ is position and $\nu$ is viscosity. The three terms describe change over time, nonlinear transport and viscous smoothing. The numerical scheme replaces continuous space by grid points and advances time in finite steps. Below, $x$ denotes the entire current velocity vector, rather than the spatial coordinate.
+where $u$ is velocity, $\xi$ is position and $\nu$ is viscosity. Nonlinear transport steepens gradients; viscosity smooths them. Below, $x,y\in\mathbb R^{60}$ denote the current and next grid states.
 
-\paragraph{What the teacher leaves unsolved.}
-For input $x$ and candidate next state $y$, the benchmark's nonlinear implicit equation is $B(y;x)=0$, where indices wrap around and
+The benchmark advances one time step through $B(y;x)=0$, with periodic indices and
 \begin{align}
  B_i(y;x)&=y_i-x_i+a_i(y)(y_i-y_{i-1})+b_i(y)(y_i-y_{i+1}),\label{eq:burgers}\\
  a_i(y)&=0.1+4\max(y_i+y_{i-1},0),\quad
  b_i(y)=0.1+4\max(-y_i-y_{i+1},0).\notag
 \end{align}
-This is the discrete Burgers equation used in this benchmark. The difference $y_i-x_i$ represents the change over one time step, while the neighbor terms encode transport and smoothing; their coefficients incorporate the chosen time step, grid spacing and viscosity. Picard iteration solves this grid equation. Even a fully converged solution retains discretization error relative to the continuous PDE.
+The coefficients incorporate time step, grid spacing and viscosity. Their dependence on the unknown $y$ makes the system nonlinear. A converged solution still retains discretization error relative to the PDE.
 
-\subsection{Picard iterations within a time step}
-Here $x_i$ is the known current velocity at grid point $i$, while $y_i$ is its unknown velocity one time step later. The coefficients $a_i(y)$ and $b_i(y)$ multiply differences between neighboring velocities. Because these coefficients themselves depend on the unknown $y$, Eq.~\eqref{eq:burgers} is nonlinear.
-
-Picard iteration makes each solve linear by evaluating the coefficients at the latest guess. Starting with $y^{(0)}=x$, iteration $k$ solves
+\paragraph{Picard iteration and reference.}
+Starting from $y^{(0)}=x$, Picard iteration freezes coefficients at the latest guess and solves the 60 coupled linear equations
 \begin{equation}
  -a_i(y^{(k)})y_{i-1}^{(k+1)}
  +\bigl[1+a_i(y^{(k)})+b_i(y^{(k)})\bigr]y_i^{(k+1)}
  -b_i(y^{(k)})y_{i+1}^{(k+1)}=x_i.
  \label{eq:picard}
 \end{equation}
-All coefficients are now known numbers, so the 60 coupled equations are solved together for the new guess $y^{(k+1)}$. The teacher performs only the first iteration and returns $y^{(1)}$. Its coefficients were computed from $x$ and may differ from those computed from $y^{(1)}$, leaving a nonzero residual in the original nonlinear equation. For grading the correction experiments, the reference keeps updating the coefficients and solving in double precision until $\max_i|y_i^{(k+1)}-y_i^{(k)}|<10^{-13}$.
-
-\paragraph{Iteration versus advancing time.}
-The input $x$ on the right-hand side stays fixed throughout these Picard iterations: they improve the prediction for the \emph{same} time step. Once a prediction is accepted, it becomes the new input for the next time step. Thus the teacher advances time after one Picard iteration, whereas a reference rollout advances after convergence within each step. A one-step comparison instead starts both methods from the same $x$. Accuracy here measures how well a method solves the specified discrete equation; continuum accuracy would require a spatial-refinement study.
+The teacher returns $S(x)=y^{(1)}$, generally leaving $B(S(x);x)\ne0$. The correction reference iterates in double precision until $\|y^{(k+1)}-y^{(k)}\|_\infty<10^{-13}$. Throughout these iterations, $x$ stays fixed: iteration refines one time step; a rollout advances time by feeding each accepted state into the next step. One-step comparisons share the same input. These experiments measure discrete-solve accuracy; continuum accuracy requires spatial refinement.
 
 \paragraph{Certificate and proof.}
-Write $s=S(x)$ and $m=E_\theta(x)$. Can we tell which is closer without computing the reference? If every discrete solution lies in $Q=\prod_i[L_i,U_i]$, the following computable test suffices:
+Let $s=S(x)$ and $m=E_\theta(x)$. Given a box $Q=\prod_i[L_i,U_i]$ enclosing every discrete solution, define the error gap
 \begin{equation}
  D(y)=\|s-y\|_2^2-\|m-y\|_2^2
       =\sum_i(s_i-m_i)(s_i+m_i-2y_i).
  \label{eq:cert}
 \end{equation}
-Each term is affine in $y_i$. Its minimum occurs at $q_i=U_i$ when $s_i\geq m_i$ and $q_i=L_i$ otherwise. Thus $D(q)>0$ implies $D(y)>0$ for every solution in the box, which proves that $m$ has the smaller RMSE. To construct the box, rearrange Eq.~\eqref{eq:burgers} as
+Since $D$ is affine, its minimum on $Q$ occurs at $q_i=U_i$ if $s_i\ge m_i$, and $q_i=L_i$ otherwise. Hence $D(q)>0$ certifies smaller emulator RMSE for every enclosed solution. To initialize $Q$, rearrange Eq.~\eqref{eq:burgers}:
 \[
  y_i=(x_i+a_i y_{i-1}+b_i y_{i+1})/(1+a_i+b_i).
 \]
-Here $a_i=a_i(y)$ and $b_i=b_i(y)$ depend on the unknown future state, as in the original nonlinear equation; they are not frozen at $x$. Both are positive, so the right side is a weighted average of $x_i$ and the two future neighbors. To see why this bounds the solution, choose a site with the largest future value $M=\max_j y_j$. If $M>\max_j x_j$, then $x_i<M$ and both future neighbors are at most $M$. Their weighted average must be strictly less than $M$, contradicting the equation. The same argument at the smallest future value rules out $\min_j y_j<\min_j x_j$. Thus $[\min_j x_j,\max_j x_j]$ encloses every coordinate of every solution.
+Here $a_i=a_i(y),b_i=b_i(y)>0$. At a maximum $M=\max_j y_j>\max_j x_j$, this weighted average would be strictly less than $M$, a contradiction. The analogous minimum argument gives $\min_j x_j\le y_i\le\max_j x_j$ for every solution.
 
-A sweep tightens all 60 intervals while keeping $x$ fixed: it bounds both coefficients from the present intervals, then bounds the weighted average and intersects that range with the old interval. All updates use the intervals from the start of the sweep; the tightened bounds feed the next sweep. The right side increases in each neighbor for fixed coefficients. For fixed neighbors and either coefficient, it is fractional linear in the other with positive denominator, hence its extrema occur at endpoints. Checking the four coefficient corners with the lower and upper neighbor bounds and intersecting with the previous interval preserves every solution by induction. Outward rounding on a $2^{-24}$ grid and integer gap comparisons implement this test for the measured fields (magnitudes at most 1.5).
+Each synchronous sweep bounds $a_i,b_i$ from the current intervals, bounds the weighted average, and intersects with the previous interval. For fixed coefficients the average increases in each neighbor; for fixed neighbors it is fractional linear in either coefficient with positive denominator. Its extrema therefore occur at endpoints. Evaluating the four coefficient corners at lower and upper neighbor bounds preserves every solution by induction. The implementation uses outward rounding on a $2^{-24}$ grid and integer gap comparisons for the measured fields, whose magnitudes are at most 1.5.
 
-A global contraction test accepted no model on 100 fresh waves. With 64 interval sweeps, Eq.~\eqref{eq:cert} certified all 541 actual wins across 12 frozen U-Nets on those waves (1,200 comparisons). It certified 553 of 554 wins on a second, previously used set. There were no false acceptances. On the fresh set, using the teacher whenever the test was inconclusive gave $R_1=0.9983$ in 4.08 ms per wave. Two Picard iterations achieved $0.4767$ in 0.90 ms. Recognizing a win is possible, but the two fixed answers were usually close enough that choosing between them bought little.
+A global contraction test accepted no model on 100 fresh waves. With 64 interval sweeps, Eq.~\eqref{eq:cert} certified all 541 actual wins across 12 frozen U-Nets (1,200 comparisons), and 553 of 554 wins on a second, previously used set, with no false acceptances. Falling back to the teacher when inconclusive gave $R_1=0.9983$ at 4.08 ms per fresh wave; two Picard iterations achieved 0.4767 at 0.90 ms. Certification is effective, but selecting between these similar predictions yields little aggregate improvement.
 
-\section{Burgers flow: learning a more accurate, faster step}
-The same residual gives a training signal without accurate next-state labels. Let $z$ denote a first guess. A small network $C_\phi$ sees the current wave, the guess, their difference and the mismatch at the guess. We train on the mismatch \emph{after} correction:
+\section{Burgers flow: residual-trained correction}
+\label{sec:correction}
+\paragraph{Residual objective.}
+For an initial guess $z$, define features $h(x,z)=[x,z,z-x,B(z;x)]\in\mathbb R^{60\times4}$ and train
 \begin{align}
- \widehat y&=z+C_\phi\big(x,z,z-x,B(z;x)\big),&
- \mathcal L_B&=\mathbb E_{x\in\mathcal T}\big[\rms\big(B(\widehat y;x)\big)^2\big].
+ \widehat y(x)&=z+0.1\,C_\phi(h(x,z)),\notag\\
+ \mathcal L_B&=\frac{1}{|\mathcal T|}\sum_{x\in\mathcal T}
+                 \frac{1}{60}\sum_{i=1}^{60}B_i(\widehat y(x);x)^2.
  \label{eq:training}
 \end{align}
-The input residual tells the network where the first guess violates the stencil. The loss asks whether the adjustment reduced that violation. With $z=E_\theta(x)$, evaluating the residual uses only local grid arithmetic. Inference then requires two networks and zero numerical solves.
+Thus $B(z;x)$ is an input feature, whereas $B(\widehat y;x)$ defines the loss, averaged over grid points and training states. For $z=E_\theta(x)$, inference requires two networks and local residual arithmetic, with no numerical solve.
 
-The 6,433-parameter corrector has four periodic convolutions of width five, three width-24 hidden layers with $\tanh$ activations, and a zero-initialized last layer. The initial prediction is therefore exactly $z$. The training set $\mathcal T$ contains 10,000 states from 500 teacher trajectories of 20 steps each. An independent 2,000-state set selects the checkpoint with the smallest validation residual. Fine references supply zero training labels.
+\paragraph{Corrector architecture and data.}
+The 6,433-parameter CNN preserves all 60 positions and has channel layout
+\begin{equation}
+ 4\xrightarrow{\mathrm{Conv}_5,\,\tanh}24
+  \xrightarrow{\mathrm{Conv}_5,\,\tanh}24
+  \xrightarrow{\mathrm{Conv}_5,\,\tanh}24
+  \xrightarrow{\mathrm{Conv}_5}1.
+ \label{eq:architecture}
+\end{equation}
+Each periodic convolution uses offsets $-2{:}2$. The final layer has no activation; its weights and bias start at zero, giving $\widehat y=z$ initially. Training uses 10,000 states from 500 teacher trajectories of 20 steps; an independent 2,000-state set selects the checkpoint by minimum residual. No reference labels are used.
 
-\paragraph{Where should the correction act?}
-We first trained the corrector on the solver's answer, then trained a separate corrector on a frozen U-Net's answer. Each used 8,000 Adam updates, batches of 64, and three seeds. Each study tested one step on 200 fresh waves and 20 steps on the first 100. Table~\ref{tab:base} shows why the choice matters. Correcting a solver gives a particularly accurate forecast, but every prediction still incurs the solve. Replacing the solver with a frozen U-Net retains an accuracy advantage while reducing single-wave latency.
+\paragraph{Solver versus emulator correction.}
+We separately train correctors with $z=S(x)$ and $z=E_{\theta_0}(x)$, holding the pretrained emulator weights $\theta_0$ fixed. Each study uses 8,000 Adam updates, batch size 64 and three seeds, with one-step evaluation on 200 fresh waves and 20-step evaluation on the first 100. Solver correction gives lower error; frozen-emulator correction reduces single-wave latency (Table~\ref{tab:base}).
 
 \begin{table}[htbp]
 \caption{Burgers correction at 8,000 updates. Ratios are medians across seeds. Each row and its teacher were timed on the same CPU and evaluated on the same waves within that study.}
@@ -146,64 +152,66 @@ Frozen U-Net & 0.2957 & 0.2940 & 0.302 & 0.551\\
 \end{tabular}
 \end{table}
 
-\paragraph{Does adapting both networks help?}
-Starting from each 8,000-update frozen-emulator pair, we either continued updating $\phi$ alone or updated $(\theta,\phi)$ jointly for 8,000 more steps. A third arm trained the original U-Net alone against $\mathcal L_B$ for 16,000 updates. All three arms share the original imitation pretraining and the same cumulative equation-update count, data, batch size and validation rule. Trainable parameter counts, learning-rate schedules and training time differ. The paired continuation tests the effect of unfreezing the base at a fixed continuation budget.
+\paragraph{Joint versus separate adaptation.}
+From each 8,000-update frozen-emulator pair, we update either $\phi$ alone or $(\theta,\phi)$ jointly for 8,000 additional steps. A third arm adapts the original U-Net alone against $\mathcal L_B$ for 16,000 updates. All arms share imitation pretraining, 16,000 residual updates, data, batch size and checkpoint selection; trainable parameter counts, learning-rate schedules and training time differ. The paired continuation isolates unfreezing at a fixed update budget.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/burgers_accuracy_speed.pdf}
-\caption{Burgers on a new common test set. Left: each gray line follows one initialization; diamonds mark medians. The frozen pair has 8,000 equation updates, the three alternatives each have 16,000. Right: speedup of the joint model for warmed, synchronized CPU calls. Dashed lines mark parity with the one-iteration teacher.}
+\caption{Burgers on a common test set. Left: paired seeds (gray) and medians (diamonds), after 8,000 residual updates for frozen pairs and 16,000 for adapted models. Right: joint-model speedup for warmed, synchronized CPU calls. Dashed lines: teacher parity.}
 \label{fig:burgers}
 \end{figure}
 
-Figure~\ref{fig:burgers} shows what the additional updates bought. On the first 100 of 200 new waves, the frozen pair had $R_{20}=0.2778$; continued correction alone reached 0.2308, adapting the U-Net alone reached 0.1105, and joint training reached 0.0466. Two and four Picard iterations scored 0.7086 and 0.4134. The joint model also achieved $R_1=0.0383$ on all 200 waves. Every joint seed beat both matched learning alternatives on both scores. Its 20-step ratios ranged from 0.0437 to 0.0503, with 96--99 wins per 100 forecasts. These are empirical rollout results. The proof in Eq.~\eqref{eq:cert} applies to one step from a shared input.
+On a new common test set, median $R_{20}$ over the first 100 of 200 waves was 0.2778 for the frozen pair, 0.2308 after corrector-only continuation, 0.1105 after U-Net-only adaptation and 0.0466 after joint adaptation (Fig.~\ref{fig:burgers}). Two and four Picard iterations scored 0.7086 and 0.4134. Joint models achieved median $R_1=0.0383$ over all 200 waves; every seed beat both matched learning alternatives on both metrics. Their $R_{20}$ ranged from 0.0437 to 0.0503, with 96--99 wins per 100 forecasts. Rollout gains are empirical; Eq.~\eqref{eq:cert} certifies only one step from a shared input.
 
-Speed depended on the workload. Over 31 warmed, synchronized CPU calls, one wave took 0.301 ms per joint step against 0.562 ms for the teacher. Compiling the complete 20-step forecast as a single loop gave 3.773 versus 6.648 ms. At batch size 64, forecast speedup fell to $0.65\times$. These times include both networks and the residual feature. Training, optional certification and host transfers are excluded. A specialized cyclic-banded linear solver could change the comparison with our dense solve.
+Across 31 warmed, synchronized CPU calls, a joint step took 0.301 ms per wave versus 0.562 ms for the teacher. Compiled 20-step loops took 3.773 versus 6.648 ms; at batch size 64, forecast speedup fell to $0.65\times$. Timings include both networks and residual features, excluding training, optional certification and host transfers. A cyclic-banded solver could change the comparison with our dense linear solve.
 
 \section{Transfer to two-dimensional forced flow}
-The 2D test predicts vorticity $\omega$, the local rotation of an incompressible fluid on $[0,2\pi]^2$ with periodic boundaries. Let $P$ project onto mean-zero resolved Fourier modes ($|k_x|,|k_y|\le9$ at $32^2$ points). With velocity $\mathbf v$ recovered from vorticity, the coarse spatial operator is
+We predict incompressible-flow vorticity $\omega$ on the periodic domain $[0,2\pi]^2$. Let $P$ project onto mean-zero resolved Fourier modes ($|k_x|,|k_y|\le9$ on a $32^2$ grid).
+
+With velocity $\mathbf v$ recovered from vorticity, the coarse operator is
 \begin{equation}
  F(w)=P\big[-\mathbf v(w)\cdot\nabla w+0.01\Delta w-0.1w-4\cos(4y)\big].
  \label{eq:coarse}
 \end{equation}
-The terms describe transport, viscosity, drag and forcing. The teacher uses ten exponential Runge--Kutta (ETDRK2) substeps per recorded step $h=0.2$. A $96^2$ ETDRK4 reference starts from the same interpolated field. Refining to $128^2$ and doubling the substeps changed the primary resolved field by 0.073\% of the teacher--reference gap on the transfer test.
+The terms represent transport, viscosity, drag and forcing. The teacher uses ten ETDRK2 substeps per recorded step $h=0.2$; a $96^2$ ETDRK4 reference starts from the same interpolated field. Refining to $128^2$ and doubling the substeps changed the primary resolved field by 0.073\% of the teacher--reference gap on the transfer test.
 
-In the original imitation study, a width-16, four-block FNO trained on two independent sets of 128 flows, with three initializations per set and 12,000 updates per model. One- and four-step training used the same eight-step teacher trajectories. On 64 held-out flows their median normalized vorticity $R_{20}$ was 1.127 and 1.160, respectively. All 12 models lost to the teacher. Refining time alone on the $32^2$ grid gave 0.999; refining space to $48^2$ gave 0.121. Among the changes tested, spatial resolution dominated.
+A width-16, four-block FNO trained on two independent sets of 128 flows, with three initializations per set and 12,000 updates per model. One- and four-step imitation used identical eight-step teacher trajectories, yielding median normalized vorticity $R_{20}=1.127$ and 1.160 on 64 held-out flows. All 12 models lost to the teacher. Temporal refinement on the $32^2$ grid gave 0.999; spatial refinement to $48^2$ gave 0.121, indicating dominant spatial error among these controls.
 
-\paragraph{What can the 2D loss measure?}
-Given a start field $x$ and predicted end field $z$, Hermite--Simpson collocation estimates a midpoint $m$ and compares the observed change to the integrated coarse derivative:
+\paragraph{Coarse residual and correction.}
+For initial field $x$ and predicted endpoint $z$, Hermite--Simpson collocation defines
 \begin{equation}
  m=P\!\left[\frac{x+z}{2}+\frac h8\{F(x)-F(z)\}\right],\quad
  B_2(z;x)=z-x-\frac h6\{F(x)+4F(m)+F(z)\}.
  \label{eq:hs}
 \end{equation}
-The loss is the mean square of $B_2$ divided by the squared training RMS. This time formula differs from ETDRK2 and introduces collocation error. A 953-parameter projected corrector takes the start, FNO guess, their difference and the fixed forcing. We used one coarse dataset with 1,024 training and 256 validation states. Three frozen FNOs each received 2,000 corrector updates, then 2,000 joint or corrector-only updates. FNO-only adaptation used 4,000 updates. All arms used batch size four and validation-residual selection.
+The loss averages $B_2^2$ over training states and grid points, normalized by squared training RMS. This time discretization differs from ETDRK2 and introduces collocation error. A 953-parameter CNN takes the initial field, FNO guess, their difference and fixed forcing. It uses three periodic $3\times3$ convolutions with channels $4\to8\to8\to1$, $\tanh$ after the first two layers, a zero-initialized final layer, and output projection $P$. Training uses 1,024 coarse states and 256 validation states. Three frozen FNOs receive 2,000 corrector updates, then 2,000 joint or corrector-only updates; FNO-only adaptation uses 4,000. All arms use batch size four and validation-residual selection.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/flow_vorticity_errors.pdf}
-\caption{A held-out flow at step 20 (first test flow, model seed 0). Left: reference vorticity projected onto the common coarse band. The three error maps show prediction minus that reference on the same periodic domain. The shared error scale makes the benefit of spatial refinement visible. Aggregate results use all 32 flows.}
+\caption{First held-out flow at step 20, model seed 0. Left: reference vorticity projected onto the common coarse band. Remaining panels: prediction minus reference on a shared error scale. Spatial refinement reduces error substantially. Aggregate metrics use all 32 flows.}
 \label{fig:flow}
 \end{figure}
 
-On 32 fresh flows, median resolved-vorticity $R_{20}$ was 1.1531 for the original FNO, 1.1499 for corrector-only continuation, 1.1454 for FNO-only adaptation and 1.1447 for joint adaptation. All three joint models improved on their own initial FNO, yet FNO-only adaptation beat joint adaptation in two seeds. Joint training left velocity and full-field vorticity ratios at 1.2267 and 1.1171. On the same inputs the $48^2$ solver scored 0.1226 for resolved vorticity (Fig.~\ref{fig:flow}). Interleaved timings found that the joint model took $2.48\times$ the teacher's time for one step and $3.16\times$ for a 20-step single-flow forecast.
+On 32 fresh flows, median resolved-vorticity $R_{20}$ was 1.1531 for the original FNO, 1.1499 for corrector-only continuation, 1.1454 for FNO-only adaptation and 1.1447 for joint adaptation. Every joint model improved on its initial FNO, but FNO-only adaptation beat joint adaptation in two seeds. Joint velocity and full-field vorticity ratios were 1.2267 and 1.1171. The $48^2$ solver achieved 0.1226 for resolved vorticity on the same inputs (Fig.~\ref{fig:flow}). Interleaved timings put joint inference at $2.48\times$ the teacher's cost per step and $3.16\times$ per 20-step single-flow forecast.
 
 \section{Discussion and limitations}
-Why did Burgers benefit more? Its loss measures the equation used to define the evaluation target. In 2D, even a perfect solution of the coarse equation can miss part of the fine dynamics. To see the distinction, write $F_{\rm fine}$ for the fine spatial operator and $w=P\omega$ for its resolved field. Then
+Burgers training and evaluation target the same discrete equation. In 2D, solving the coarse equation cannot recover all fine-scale dynamics. For fine operator $F_{\rm fine}$ and resolved field $w=P\omega$,
 \[
  \partial_t w=F(w)+\underbrace{P F_{\rm fine}(\omega)-F(P\omega)}_{\text{effect omitted by the coarse operator}} .
 \]
-Equation~\eqref{eq:hs} uses only $F$. The omitted term includes interactions with discarded modes. This identity explains what information the loss lacks. The numerical refinement tests provide the evidence that the missing spatial information matters here. A direct follow-up would hold the model and update budget fixed and supply a filtered fine-grid estimate of that term during training.
+Equation~\eqref{eq:hs} excludes discarded-mode interactions. Spatial-refinement controls support their importance. A follow-up would supply a filtered fine-grid estimate of the omitted term at fixed model and update budget.
 
-Three initializations give limited evidence about training variability. The archived bootstrap intervals resample test waves or flows conditional on each model. Burgers needs tests on multimode inputs, other viscosities, a spatially refined reference and an optimized solver. In 2D, joint models retained mean kinetic energy within 1\% of the reference, yet median $R_{100}$ worsened from 1.060 to 1.082 on the first eight flows. In the earlier 64-flow study even a zero field scored 0.885 over steps 21--100 despite losing all energy. Once two flows lose phase alignment, pointwise error must be read alongside energy and other physical statistics.
+Only three initializations assess training variability; archived bootstrap intervals resample test inputs conditional on each model. Burgers requires multimode inputs, varied viscosities, refined references and optimized solvers. In 2D, joint models retained mean kinetic energy within 1\% of the reference, but median $R_{100}$ rose from 1.060 to 1.082 on the first eight flows. Earlier, a zero field scored 0.885 over steps 21--100 on 64 flows despite zero energy. After phase decorrelation, pointwise error needs complementary physical statistics.
 
 \section*{Contributions and acknowledgments}
-Abhinav Raghuvanshi directed the follow-up experiments on certification, solver and emulator correction, joint training and transfer to 2D. Poornash Anandan contributed the archived midway submission, including the advection reproduction, unrolling comparisons, diagnostic figures and code. The 1D experiments use Koehler and Thuerey's initial-condition generator and solver parser, and the APEBench, Exponax, PDEquinox and Trainax software stack. The 2D experiments use the project's own forced-flow setup.
+Abhinav Raghuvanshi directed the certification, solver/emulator correction, joint-training and 2D-transfer follow-ups. Poornash Anandan contributed the archived midway submission: advection reproduction, unrolling comparisons, diagnostic figures and code. The 1D experiments use Koehler and Thuerey's initial-condition generator and solver parser with APEBench, Exponax, PDEquinox and Trainax. The 2D setup is project-specific.
 
 \section*{Code and reproducibility}
 \url{https://github.com/justaguyalways/emulator-superiority-unrolling}
 
-The README provides the Python 3.12 environment, pinned upstream 1D dependency, data-generation commands, training configurations and evaluation commands. The archived Burgers and 2D joint comparisons use test seeds 20261202 and 20261203. Both archives contain checkpoints, per-example scores and timings. The figures can be regenerated from the saved results.
+The README specifies Python 3.12, the pinned upstream 1D dependency, data generation, training and evaluation. Burgers/2D joint archives (test seeds 20261202/20261203) contain checkpoints, per-example scores, timings and figure inputs.
 \begin{thebibliography}{9}
 \small
 \bibitem{superiority} F. Koehler and N. Thuerey. Neural emulator superiority: When machine learning for PDEs surpasses its training data. \emph{Advances in Neural Information Processing Systems}, 38, 2025. \href{https://doi.org/10.52202/085713-5521}{doi:10.52202/085713-5521}.
