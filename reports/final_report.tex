@@ -65,6 +65,15 @@ The weights and first prediction on a unit-height wave stay fixed. Only subseque
 \section{Burgers flow: certifying individual wins}
 In Burgers flow, transport speed depends on the field, so a smooth wave can steepen. Our inputs have one Fourier mode plus a mean offset and unit maximum absolute height on a 60-point periodic grid. Earlier imitation runs trained a 27,193-parameter U-Net on 500 waves for 100,000 updates. Increasing $N$ from 1 to 5 reduced the median normalized $R_{20}$ from 1.893 to 1.015. All three five-step seeds still exceeded one. Here the longer loss also supplied later teacher states.
 
+\paragraph{From the PDE to a grid equation.}
+The continuous viscous Burgers equation is
+\[
+ \frac{\partial u}{\partial t}
+ +u\frac{\partial u}{\partial \xi}
+ =\nu\frac{\partial^2u}{\partial \xi^2},
+\]
+where $u(\xi,t)$ is velocity, $\xi$ is position and $\nu$ is viscosity. The three terms describe change over time, nonlinear transport and viscous smoothing. The numerical scheme replaces continuous space by grid points and advances time in finite steps. Below, $x$ denotes the entire current velocity vector, rather than the spatial coordinate.
+
 \paragraph{What the teacher leaves unsolved.}
 For input $x$ and candidate next state $y$, the benchmark's nonlinear implicit equation is $B(y;x)=0$, where indices wrap around and
 \begin{align}
@@ -72,7 +81,22 @@ For input $x$ and candidate next state $y$, the benchmark's nonlinear implicit e
  a_i(y)&=0.1+4\max(y_i+y_{i-1},0),\quad
  b_i(y)=0.1+4\max(-y_i-y_{i+1},0).\notag
 \end{align}
-The teacher freezes $a_i,b_i$ at $x$, then solves the resulting linear system once. A second Picard iteration updates the coefficients using the first answer and solves again. For grading the correction experiments, the reference repeats this process in double precision until the largest change is below $10^{-13}$. Accuracy here measures how well a method solves the specified discrete equation. Continuum accuracy would require a spatial-refinement study.
+This is the discrete Burgers equation used in this benchmark. The difference $y_i-x_i$ represents the change over one time step, while the neighbor terms encode transport and smoothing; their coefficients incorporate the chosen time step, grid spacing and viscosity. Picard iteration solves this grid equation. Even a fully converged solution retains discretization error relative to the continuous PDE.
+
+\subsection{Picard iterations within a time step}
+Here $x_i$ is the known current velocity at grid point $i$, while $y_i$ is its unknown velocity one time step later. The coefficients $a_i(y)$ and $b_i(y)$ multiply differences between neighboring velocities. Because these coefficients themselves depend on the unknown $y$, Eq.~\eqref{eq:burgers} is nonlinear.
+
+Picard iteration makes each solve linear by evaluating the coefficients at the latest guess. Starting with $y^{(0)}=x$, iteration $k$ solves
+\begin{equation}
+ -a_i(y^{(k)})y_{i-1}^{(k+1)}
+ +\bigl[1+a_i(y^{(k)})+b_i(y^{(k)})\bigr]y_i^{(k+1)}
+ -b_i(y^{(k)})y_{i+1}^{(k+1)}=x_i.
+ \label{eq:picard}
+\end{equation}
+All coefficients are now known numbers, so the 60 coupled equations are solved together for the new guess $y^{(k+1)}$. The teacher performs only the first iteration and returns $y^{(1)}$. Its coefficients were computed from $x$ and may differ from those computed from $y^{(1)}$, leaving a nonzero residual in the original nonlinear equation. For grading the correction experiments, the reference keeps updating the coefficients and solving in double precision until $\max_i|y_i^{(k+1)}-y_i^{(k)}|<10^{-13}$.
+
+\paragraph{Iteration versus advancing time.}
+The input $x$ on the right-hand side stays fixed throughout these Picard iterations: they improve the prediction for the \emph{same} time step. Once a prediction is accepted, it becomes the new input for the next time step. Thus the teacher advances time after one Picard iteration, whereas a reference rollout advances after convergence within each step. A one-step comparison instead starts both methods from the same $x$. Accuracy here measures how well a method solves the specified discrete equation; continuum accuracy would require a spatial-refinement study.
 
 \paragraph{Certificate and proof.}
 Write $s=S(x)$ and $m=E_\theta(x)$. Can we tell which is closer without computing the reference? If every discrete solution lies in $Q=\prod_i[L_i,U_i]$, the following computable test suffices:
