@@ -1,0 +1,723 @@
+% 15-minute project presentation. Compile FROM THIS DIRECTORY:
+%   latexmk -pdf final_presentation.tex
+% or:
+%   tectonic final_presentation.tex
+% 16 main slides: planned speaking time 14m20s, plus 40s transition buffer.
+% Slides after \appendix are optional Q&A material, outside the 15-minute talk.
+% Speaker notes include the timing and explanations omitted from the slides.
+% To print notes, change \showspeakernotesfalse to \showspeakernotestrue.
+% Regenerate the five new plots from the repo root with:
+%   .venv/bin/python src/plot_presentation.py
+% Existing final-report sources/figures are not modified.
+% Standard LaTeX, 16:9 landscape pages; no special presentation class required.
+% Set \showspeakernotestrue below to interleave rehearsal notes with the slides.
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[paperwidth=16cm,paperheight=9cm,left=0.7cm,right=0.7cm,
+top=0.6cm,bottom=0.7cm,footskip=0.35cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,color}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{Navy}{rgb}{0.09020,0.16863,0.27451}
+\definecolor{Blue}{rgb}{0.14510,0.49020,0.87843}
+\definecolor{Teal}{rgb}{0.00000,0.54510,0.50196}
+\definecolor{Orange}{rgb}{0.85098,0.41961,0.15294}
+\definecolor{Muted}{rgb}{0.40392,0.45882,0.52941}
+\color{Navy}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\renewcommand{\labelitemi}{\textcolor{Blue}{\small$\bullet$}}
+\newcommand{\rms}{\operatorname{RMS}}
+\newcommand{\takeaway}[1]{\vspace{0.10cm}\par{\color{Teal}\bfseries #1}\par}
+\newcommand{\source}[1]{\vspace{0.03cm}\par{\fontsize{7}{8.3}\selectfont\color{Muted}#1}\par}
+\newcommand{\fig}[2][]{\includegraphics[#1]{presentation_figures/#2}}
+\newcounter{slide}
+\newif\ifbackup
+\newif\ifshowspeakernotes
+\showspeakernotesfalse
+\newcommand{\phase}{}
+\renewcommand{\section}[1]{\gdef\phase{#1}}
+\renewcommand{\appendix}{\backuptrue}
+\newcommand{\slidenotes}{}
+\newcommand{\note}[1]{\gdef\slidenotes{#1}}
+\newsavebox{\slidebox}
+\makeatletter
+\def\ps@slides{%
+\def\@oddhead{}\def\@evenhead{}%
+\def\@oddfoot{\normalfont\fontsize{7}{8}\selectfont\color{Muted}%
+\ifbackup Backup \textbar\ Q\&A\else\phase\fi\hfill
+\ifbackup\else\theslide/16\fi}%
+\let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{slides}
+\newenvironment{slide}[2][]{%
+\clearpage\stepcounter{slide}\gdef\slidenotes{}%
+\def\plainoption{plain}\def\slideoption{#1}%
+\ifx\plainoption\slideoption\thispagestyle{empty}\fi%
+\setbox\slidebox=\vbox\bgroup\hsize=\textwidth\linewidth=\textwidth\raggedright%
+\if\relax\detokenize{#2}\relax\else%
+{\fontsize{15.5}{18.3}\selectfont\bfseries #2\par}\vspace{0.15cm}%
+\fi%
+}{%
+\par\egroup%
+\ifdim\dimexpr\ht\slidebox+\dp\slidebox\relax>\textheight%
+\typeout{SLIDE OVERFLOW: \theslide; content \the\dimexpr\ht\slidebox+\dp\slidebox\relax; available \the\textheight}%
+\fi%
+\noindent\vbox to\textheight{\unvbox\slidebox\vfil}\par\clearpage%
+\ifshowspeakernotes\thispagestyle{empty}%
+{\large\bfseries Speaker notes --- slide \theslide\par}\vspace{0.3cm}%
+\slidenotes\par\clearpage\fi%
+}
+\newif\ifcolumnopen
+\newenvironment{columns}[1][]{\par\noindent\columnopenfalse\ignorespaces}%
+{\ifcolumnopen\end{minipage}\fi\par}
+\newcommand{\column}[1]{%
+\ifcolumnopen\end{minipage}\hfill\fi%
+\columnopentrue\begin{minipage}[t]{#1}\vspace{0pt}\ignorespaces}
+\hypersetup{pdftitle={When can a neural emulator beat its teacher?},
+pdfauthor={Abhinav Raghuvanshi and Poornash Anandan Sangeetha}}
+
+\begin{document}
+\section{Question and roadmap}
+
+% 1 -- 0:20
+\begin{slide}[plain]{}
+\vspace{0.5cm}
+{\color{Teal}\large 10-749 \;\textbar\; AI for Scientific Computing}\par
+\vspace{0.45cm}
+{\LARGE\bfseries When can a neural emulator\\[0.12cm]beat its teacher?}\par
+\vspace{0.35cm}
+{\large Unrolling and correcting PDE forecasts}\par
+\vspace{0.6cm}
+Abhinav Raghuvanshi\quad\textbullet\quad Poornash Anandan Sangeetha\par
+\vspace{0.12cm}
+{\small\color{Muted}Carnegie Mellon University \;\textbar\; Fall 2026}\par
+\vfill
+{\color{Teal}\bfseries From a fragile improvement to a test of what makes it reliable.}
+\note{20 s. A neural emulator learns to advance a PDE by imitating a numerical
+solver. Our project asks how it can become more accurate than the solver that
+supplied all its labels. The first half explains a surprising advection result;
+the second half asks how to obtain a dependable improvement.}
+\end{slide}
+
+% 2 -- 0:50
+\begin{slide}{Can imperfect training data produce better forecasts?}
+Teacher step $S$, learned step $E_\theta$, accurate reference $y^*_{jt}$:
+\[
+ R_H(M)=\frac{\sum_j\sum_{t=1}^{H}e_{jt}(M)}
+                    {\sum_j\sum_{t=1}^{H}e_{jt}(S)},\qquad
+ e_{jt}(M)=\rms\!\left(M^t(x_j)-y^*_{jt}\right).
+\]
+\centering
+\textcolor{Teal}{\textbf{$R_H<1$: emulator beats its teacher.}}\quad
+$R_H=1$: parity.
+\vspace{0.3cm}
+\par\begin{tabular}{@{}p{0.27\linewidth}p{0.65\linewidth}@{}}
+\toprule
+\textbf{Up to midway} & Does unrolling remove superiority? What causes it?\\[0.12cm]
+\textbf{After midway} & Can we certify wins, learn a better step, and transfer to 2D?\\
+\bottomrule
+\end{tabular}\par
+\source{References are used only for evaluation, not training or model selection.
+Burgers imitation and 2D use per-state normalized errors; $s(t)$ is the ratio at a single step.}
+\source{Starting point: Koehler \& Thuerey, \emph{Neural Emulator Superiority}, NeurIPS 2025.}
+\note{50 s. The teacher and emulator each roll out from the same initial
+condition, using their own predictions as subsequent inputs. We sum errors over
+a fixed window rather than select a favorable time. All plots mark teacher parity
+at one. The reference is an evaluation instrument and never supplies labels or
+checkpoint selection. Preview the chronological split shown in the table.}
+\end{slide}
+
+\section{I. Up to midway: advection and the source of superiority}
+
+% 3 -- 1:00
+\begin{slide}{Midway study: does unrolling pull us back to the teacher?}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\textbf{A controlled linear problem}
+\[
+ u_t+c\,u_x=0,\quad
+ u(\xi,t)=u_0(\xi-ct).
+\]
+\begin{itemize}\setlength\itemsep{0.13cm}
+\item 100 periodic grid points.
+\item Upwind teachers: explicit / implicit.
+\item 300 single-mode waves, amplitude 1.
+\item ConvNet and FNO, about 32k weights.
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{Training recipes}
+\[
+ \widehat x_k=E_\theta(\widehat x_{k-1}),\quad \widehat x_0=x_0,
+\]
+\[
+ \mathcal L_N=\mathbb E_{x_0}\sum_{k=1}^{N}
+ \rms\!\left(\widehat x_k-S^k(x_0)\right)^2.
+\]
+\small
+Unroll $N\in\{1,2,5,10\}$. Also use targets
+$S(\widehat x_{k-1})$, with / without gradients through $S$.
+\vspace{0.2cm}\par
+\textbf{Initial hypothesis:} more imitation on the network's own states
+should shrink superiority.
+\end{columns}
+\source{137 runs; three initialization seeds per configuration; 10 held-out waves.
+One-step reproduction: FNO $s(50)=0.42$ vs published $0.49$, within published seed ranges.}
+\note{60 s. Advection translates a wave without changing its shape or amplitude.
+The cheap upwind methods introduce artificial damping. One-step training sees a
+unit wave as input; the network's next input is its own output, which need not be
+a unit wave. Unrolling differentiates through several predictions. In the
+solver-in-the-loop alternatives the solver is applied to those predicted states.
+We initially expected these recipes to constrain the freedom behind superiority.}
+\end{slide}
+
+% 4 -- 0:50
+\begin{slide}{Unrolling preserves---and can deepen---superiority}
+\begin{columns}[c,onlytextwidth]
+\column{0.59\textwidth}
+\fig[width=\linewidth,height=0.56\textheight,keepaspectratio]{midway_unrolling.pdf}
+\column{0.37\textwidth}
+\textbf{Explicit teacher, FNO}
+\[
+ R_{100}:\quad 0.36\xrightarrow{N:1\to5}0.14
+\]
+\small
+\par\begin{tabular}{@{}lr@{}}
+\toprule
+Recipe at $N=5$ & $R_{100}$\\
+\midrule
+Unrolled & 0.14\\
+Solver in loop, no grad. & 0.24\\
+Solver in loop, with grad. & 0.22\\
+\bottomrule
+\end{tabular}\par
+\vspace{0.25cm}\par
+Implicit teacher: FNO worsens;
+ConvNet improves ($0.89\to0.67$).
+\end{columns}
+\takeaway{Unrolling alone does not explain or remove the effect.}
+\source{Midway cohort. Lines: medians; bands: min--max over three seeds.
+Long-unroll FNO optimization is worse; one divergent seed is retained.}
+\note{50 s. The explicit teacher gives the opposite of our initial hypothesis:
+the error ratio falls as we move from one to five steps of training. Keeping the
+solver in the loop does not remove the advantage. The implicit teacher has an
+architecture-dependent outcome, rather than a universal unrolling law. The
+implicit FNO also has much higher optimization loss at long unroll lengths, so
+we do not attribute all of its disadvantage to the mechanism alone.}
+\end{slide}
+
+% 5 -- 1:05
+\begin{slide}{The network locks the wave near its training amplitude}
+\fig[width=\linewidth,height=0.43\textheight,keepaspectratio]{midway_locking.pdf}
+\[
+ a_{t+1}=g_E(a_t)\,a_t,\qquad
+ \underbrace{g_E(a_\star)=1}_{\text{amplitude lock}},\qquad
+ \underbrace{g_S=0.99982<1}_{\text{teacher keeps damping}}.
+\]
+\takeaway{At amplitude 1 the step is accurate; below it the training data leave freedom.}
+\source{Explicit teacher, FNO; medians and three-seed ranges. At amplitude 1: network gain $0.99983$, teacher $0.99982$.}
+\note{65 s. Read the left plot first: exact advection retains amplitude one,
+the teacher decays, and the unit-trained networks settle near one. The right
+plot measures the amplitude gain of one network step at amplitudes not shown in
+training. If gain exceeds one below a particular amplitude and is below one
+above it, the forecast has an attracting amplitude. The network matches the
+teacher at amplitude one, so its superiority cannot be explained by a better
+one-step fit there. It comes from what the network does after leaving that set.
+The amplitude-only estimate nearly predicts the measured error ratio.}
+\end{slide}
+
+% 6 -- 0:45
+\begin{slide}{A 5\% amplitude change reverses the apparent advantage}
+\begin{columns}[c,onlytextwidth]
+\column{0.60\textwidth}
+\fig[width=\linewidth,height=0.56\textheight,keepaspectratio]{midway_amplitude.pdf}
+\column{0.36\textwidth}
+\textbf{Same one-step FNOs}
+\[
+\begin{array}{c|ccc}
+\text{Amplitude}&1.00&0.95&1.05\\\hline
+s(100)&0.23&2.8&2.9
+\end{array}
+\]
+\vspace{0.2cm}
+\small Varying training amplitudes across $[0.5,1.5]$ removes most of the large effect.
+\vspace{0.22cm}\par
+The fixed point helps waves starting near 1 and hurts waves starting elsewhere.
+\end{columns}
+\takeaway{The large advection gain is fragile extrapolation.}
+\source{Midway cohort; FNO, explicit teacher, three seeds. Follow-up work finds a smaller ConvNet gain survives varied data.}
+\note{45 s. A small change in initial amplitude turns an approximately fourfold
+advantage into an approximately threefold disadvantage. The network still pulls
+toward the same locking amplitude, while the exact solution should preserve the
+new amplitude. Diverse training amplitudes constrain that direction and largely
+eliminate the FNO effect. This was the main midway conclusion. The final report
+also corrects its original absolute wording: a smaller ConvNet effect survives.}
+\end{slide}
+
+\section{II. After midway: stronger tests, correction, and transfer}
+
+% 7 -- 0:50
+\begin{slide}{After midway: stronger controls, then reliable gains}
+\par\begin{tabular}{@{}p{0.27\linewidth}p{0.64\linewidth}@{}}
+\toprule
+Intervention & What it establishes\\
+\midrule
+Same-weight scaling & ConvNet $R_{100}:\;0.454\to1.003$.\\[0.14cm]
+Shared trajectories & Fixed-data FNO: $0.257\to0.160$ ($N=1\to5$).\\[0.14cm]
+Varied amplitudes & ConvNet still wins: $R_{100}=0.639$.\\
+\bottomrule
+\end{tabular}\par
+\[
+ E_{\rm sc}(x)=aE_\theta(x/a),\qquad a=\max_i|x_i|.
+\]
+\takeaway{Next: can nonlinear superiority be recognized and deliberately learned?}
+\source{Fresh follow-up cohort; three seeds. Cohorts use different JAX versions and are never pooled.
+The later locking check also confirms all six unit-trained FNOs settle to gain 1 at step 400.}
+\note{50 s. This slide marks the chronological boundary. Scaling tests a trained
+network without changing its weights. For a linear PDE, scaling the input should
+scale the output; imposing that law nearly removes the ConvNet advantage.
+Shared-trajectory training fixes the extra data exposure of longer unrolls and
+still finds deepening against the explicit teacher. A smaller ConvNet gain
+survives varied data, so extrapolation explains the large effect rather than
+every last improvement. The later locking diagnostic and cost study also belong
+after midway, even though they revisit the first-half mechanisms.}
+\end{slide}
+
+% 8 -- 0:45
+\begin{slide}{Burgers flow: better imitation approaches the teacher}
+\[
+ \underbrace{u_t}_{\text{evolution}}+
+ \underbrace{u\,u_\xi}_{\text{steepening}}=
+ \underbrace{\nu u_{\xi\xi}}_{\text{smoothing}}.
+\]
+\begin{columns}[T,onlytextwidth]
+\column{0.46\textwidth}
+\textbf{Teacher's limitation}
+\begin{itemize}\setlength\itemsep{0.10cm}
+\item 60 periodic grid points.
+\item One Picard iteration of an implicit step.
+\item Reference: converge that same discrete solve.
+\item U-Net; three seeds per recipe.
+\end{itemize}
+\column{0.49\textwidth}
+\textbf{20-step error ratio}
+\vspace{0.1cm}
+\par\begin{tabular}{@{}lrr@{}}
+\toprule
+Imitation & Median & Seed range\\
+\midrule
+One step & 1.893 & [1.190, 1.931]\\
+Unroll 2 & 1.585 & [0.911, 1.650]\\
+Unroll 5 & 1.015 & [1.011, 1.056]\\
+\bottomrule
+\end{tabular}\par
+\vspace{0.18cm}\par\small
+Only 1 of 12 models wins over 20 steps, including solver-in-loop variants.
+\end{columns}
+\takeaway{Accurate imitation reproduces the teacher's unfinished solve.}
+\note{45 s. Burgers adds nonlinear steepening. Its reference deliberately
+removes only the teacher's nonlinear iteration error, retaining the same grid
+and discrete equation; it is not the exact continuous PDE solution. Longer
+unrolling improves the emulator's imitation and brings its trajectory to parity
+with the teacher, rather than reliably below it. Some individual first steps
+still win, which motivates asking whether we can identify them without labels.}
+\end{slide}
+
+% 9 -- 0:50
+\begin{slide}{A certificate recognizes wins, but selection gains little}
+Let $s=S(x)$, $m=E_\theta(x)$, and enclose the discrete solution in
+$Q=\prod_i[L_i,U_i]$ using interval sweeps.
+\[
+ D(y)=\|s-y\|_2^2-\|m-y\|_2^2
+      =\sum_i(s_i-m_i)(s_i+m_i-2y_i).
+\]
+\[
+ \boxed{\min_{y\in Q}D(y)>0\quad\Longrightarrow\quad
+       \text{$m$ is closer than $s$ to every solution in $Q$.}}
+\]
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\small\textbf{Recognizable}\par
+Accepts all 541 observed first-step wins in 1,200 frozen-model cases;
+no false acceptance.
+\column{0.48\textwidth}
+\small\textbf{Not a useful remedy yet}\par
+Certified selection: $R_1=0.9983$.\\
+Second Picard iteration: $R_1=0.4767$, at lower cost.
+\end{columns}
+\takeaway{We need a better prediction, not just a better choice.}
+\source{The certificate is for one step from a shared input; it does not certify a rollout.
+The gap is affine, so its minimum is computed at a known box corner.}
+\note{50 s. If we can bound every possible discrete solution, we can prove that
+one stored prediction is closer than another. The difference of squared errors
+cancels the quadratic term, leaving an affine expression whose minimum over a
+box is easy to calculate. The enclosure uses only the input and discrete
+equation. It recognizes almost all available wins across two tests, but even
+perfect selection barely changes error because emulator and teacher are so
+similar. The measured selection gain is only 0.17 percent, and a second solver
+iteration is both much more accurate and faster.}
+\end{slide}
+
+% 10 -- 1:15
+\begin{slide}{Train on the equation the teacher has not finished solving}
+For one Burgers step $x\to y$, the discrete equation is
+\[
+ B_i(y;x)=y_i-x_i+a_i(y)(y_i-y_{i-1})+b_i(y)(y_i-y_{i+1})=0.
+\]
+
+\vspace{0.1cm}
+\[
+ z=E_\theta(x),\qquad
+ \widehat y=z+0.1C_\phi\!\left([x,z,z-x,B(z;x)]\right),
+\]
+\[
+ \boxed{\min_{\theta,\phi}\;\mathbb E_x\rms\!\left(B(\widehat y;x)\right)^2.}
+\]
+\textbf{Training:} teacher states, equation loss, joint gradients; no accurate labels.\par
+\textbf{Inference:} two networks and a local stencil; no Picard solve.\par
+\takeaway{Zero residual solves the discrete problem better than one Picard iteration.}
+\note{75 s. The teacher freezes nonlinear coefficients at the old state, solves
+once, and stops. Its output therefore generally fails to satisfy the full
+nonlinear equation. We give a small corrector the old state, the emulator's
+guess, their difference, and the equation mismatch of that guess. The output is
+scored using a newly evaluated residual after correction. This distinction
+between residual as a feature and as a loss is important. Gradients pass through
+both networks and all features. Teacher trajectories provide the training
+states, but the loss and validation selection require no converged labels.
+At inference, we evaluate the networks once rather than optimize a residual.}
+\end{slide}
+
+% 11 -- 0:55
+\begin{slide}{Joint training reaches 4.7\% of the teacher's forecast error}
+\fig[width=0.86\linewidth,height=0.43\textheight,keepaspectratio]{burgers_ablation.pdf}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\small\textbf{Matched continuation}\par
+Joint and corrector-only start from the same pair and receive 8k more updates.
+\column{0.49\textwidth}
+\small\textbf{Consistent across three seeds}\par
+Joint $R_{20}=0.047\;[0.044,0.050]$; wins on 96--99\% of test forecasts.
+\end{columns}
+\takeaway{About 21$\times$ less error; adapting the first guess matters.}
+\source{100 fresh waves, 20-step autonomous rollouts. Bars: medians; whiskers: seed ranges.
+Teacher + corrector reaches 0.075 but retains a solve. Equal updates do not match capacity or compute.}
+\note{55 s. Start at the teacher bar, then compare a frozen emulator-corrector
+pair with longer corrector-only training. The improvement is modest. Giving
+the U-Net alone the equation loss is stronger, and adapting both is best.
+Joint and corrector-only share the exact same initial pair and continuation
+budget, so their comparison isolates unfreezing the U-Net. The U-Net-only arm
+matches update count but not parameter count or schedule. All rollouts use each
+method's own states. These are measured multi-step gains; the certificate applies
+only to individual steps.}
+\end{slide}
+
+% 12 -- 0:50
+\begin{slide}{At equal accuracy, a structured solver is faster}
+\begin{columns}[c,onlytextwidth]
+\column{0.62\textwidth}
+\fig[width=\linewidth]{burgers_cost.pdf}
+\column{0.34\textwidth}
+\textbf{Compare at equal accuracy}
+\small\vspace{0.15cm}\par
+13 Picard iterations match the joint model's error.
+\vspace{0.18cm}\par
+Joint is about \textbf{18$\times$ faster} than the dense implementation.
+\vspace{0.18cm}\par
+But tridiagonal Picard takes \textbf{1.9 ms}, versus joint \textbf{6.1 ms}.
+\end{columns}
+\takeaway{A learned solver must beat a numerical method that uses the problem's structure.}
+\source{One wave, 20 steps; Apple M1 CPU, pinned JAX 0.4.38, same timing cohort.
+Numbers beside curves count Picard iterations. Batch-64 tridiagonal solver is 4.8$\times$ faster than joint.}
+\note{50 s. Comparing only against the one-iteration teacher mixes speed and
+accuracy. Thirteen iterations achieve approximately the joint model's accuracy.
+Against the original dense solve the learned model looks much faster. But this
+system is periodic tridiagonal, and using that structure reverses the ranking.
+The point is not that the neural model is useless: its accuracy gain is
+consistent. The speed improvement depends on implementation, software version,
+batch size, and training amortization. The stronger solver removes our broad
+speed claim.}
+\end{slide}
+
+% 13 -- 1:00
+\begin{slide}{2D forced flow: imitation does not beat the coarse teacher}
+\[
+ \omega_t+\mathbf v\!\cdot\!\nabla\omega
+ =0.01\Delta\omega-0.1\omega-4\cos(4y),\qquad\nabla\!\cdot\!\mathbf v=0.
+\]
+\small Teacher: $32^2$, ETDRK2.\quad Reference: $96^2$, ETDRK4, checked against $128^2$.\par
+\vspace{0.15cm}
+\includegraphics[width=\linewidth,height=0.32\textheight,keepaspectratio]{figures/flow_vorticity_errors.pdf}\par
+\vspace{0.1cm}
+\par\begin{tabular}{@{}lrrrr@{}}
+\toprule
+64-flow imitation test & FNO, $N=1$ & FNO, $N=4$ & Finer time & Grid $48^2$\\
+\midrule
+Median $R_{20}$ & 1.127 & 1.160 & 0.999 & 0.121\\
+\bottomrule
+\end{tabular}\par
+\takeaway{The main teacher error is spatial resolution, not time integration.}
+\source{Imitation: 64 flows, 12 models; all lose. Image: separate 32-flow test, first flow, step 20, seed 0; common error scale.}
+\note{60 s. The 2D test replaces the single sine wave by interacting modes and
+naturally varying amplitudes. This is forced incompressible flow at modest
+Reynolds number; we do not claim a developed turbulent inertial range. The
+teacher uses a coarse grid; the reference uses a finer spatial and temporal
+solver, with another refinement checking numerical convergence. Both imitation
+recipes lose. Crucially, refining time on the coarse grid barely changes error,
+while moving to a 48-squared grid removes most of it. The pictured joint model
+also fails to reduce the coarse error, motivating the residual transfer test.}
+\end{slide}
+
+% 14 -- 1:15
+\begin{slide}{Why the same residual remedy fails in 2D}
+\begin{columns}[T,onlytextwidth]
+\column{0.49\textwidth}
+\textbf{Transfer the training recipe}\par
+\small Jointly adapt an FNO and a small CNN using a Hermite--Simpson residual of the coarse operator $F$:
+\[
+ \min_{\theta,\phi}\mathbb E_x\rms\!\left(B_2(\widehat z;x)\right)^2.
+\]
+\par\begin{tabular}{@{}lr@{}}
+\toprule
+32-flow transfer test & $R_{20}$\\
+\midrule
+Original FNO & 1.1531\\
+Corrector only & 1.1499\\
+FNO only & 1.1454\\
+Joint & 1.1447\\
+\bottomrule
+\end{tabular}\par
+\column{0.47\textwidth}
+\textbf{What the loss cannot see}\par
+\small For resolved vorticity $w=P\omega$,
+\[
+ \partial_t w=F(w)+\underbrace{\left[PF_{\rm fine}(\omega)-F(P\omega)\right]}
+ _{\text{effect of unresolved scales}}.
+\]
+The bracket is missing from the coarse residual.
+\vspace{0.2cm}\par
+Even accurate time integration on this grid gives $R_{20}\approx0.999$.
+\end{columns}
+\takeaway{Burgers: the loss sees an unfinished solve.\quad 2D: it misses the spatial error.}
+\source{Resolved-vorticity ratios; three paired seeds. Joint improves FNO by less than 1\%; no seed beats the teacher.}
+\note{75 s. We now transfer the correction approach, rather than only
+imitation. The small CNN and FNO are trained against a temporal collocation
+residual built from the coarse spatial equation. Matched adaptation arms all
+remain worse than the teacher; joint versus FNO-only is not a consistent win
+across seeds. The closure identity explains the limitation: projecting the
+fine flow leaves an additional term describing unresolved-scale interactions.
+Our coarse residual has no information about this term. Solving that residual
+more accurately cannot recover missing fine-grid dynamics. This diagnoses this
+objective and experiment, rather than proving all coarse-trained networks fail.}
+\end{slide}
+
+% 15 -- 0:50
+\begin{slide}{A lower pointwise error can reward the wrong physics}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\textbf{Two revealing 2D controls}
+\begin{itemize}\setlength\itemsep{0.2cm}
+\item Scale the teacher by 0.95: $R_{20}=0.988$, despite about 10\% energy loss.
+\item Predict zero: ratio 0.885 over steps 21--100, despite zero energy.
+\end{itemize}
+\small After decorrelation, damping can improve pointwise scores.
+\column{0.49\textwidth}
+\textbf{Interpret the claims at their tested scope}
+\begin{itemize}\setlength\itemsep{0.2cm}
+\item Also check velocity, full fields, energy and spectra.
+\item Burgers gains concern one discrete equation, not continuum accuracy.
+\item Three seeds; limited grids, parameters and architectures.
+\end{itemize}
+\end{columns}
+\takeaway{Accuracy, physical fidelity, and computational cost need separate evidence.}
+\source{0.95 scaling: separate 32-flow transfer set. Zero-field control: original 64-flow test.
+Joint transfer: velocity ratio 1.227, full-field ratio 1.117; energy within about 1\%.}
+\note{50 s. On chaotic long forecasts, a physically empty forecast can be
+closer pointwise than a forecast with the right activity in the wrong places.
+The scaling and zero controls show why a ratio below one is insufficient by
+itself. We therefore report velocity, full-field and physical structure metrics.
+The main Burgers claim is about solving a discrete equation, with no tested
+guarantee for different viscosities, grids or initial-condition distributions.
+The seed ranges are descriptive and do not provide broad statistical coverage.}
+\end{slide}
+
+% 16 -- 1:00. Total planned: 14m20s, leaving 40s for transitions.
+\begin{slide}{What makes superiority reliable?}
+\par\begin{tabular}{@{}p{0.20\linewidth}p{0.29\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Problem} & \textbf{Training signal} & \textbf{Outcome}\\
+\midrule
+Advection & Unit-wave labels & Large, fragile extrapolation gain.\\[0.2cm]
+Burgers & Teacher labels & Imitation approaches parity.\\[0.2cm]
+Burgers & Discrete equation & Joint $R_{20}=0.047$; consistent gain.\\[0.2cm]
+2D flow & Coarse equation & Joint $R_{20}=1.145$; no win.\\
+\bottomrule
+\end{tabular}\par
+\vspace{0.25cm}
+\textbf{Next test:} estimate the missing 2D closure from a few fine-grid runs,
+then add it to the residual.
+\vspace{0.22cm}
+\takeaway{Ask: where would perfect training on this signal lead?}
+\source{Code and report: \url{https://github.com/justaguyalways/emulator-superiority-unrolling}}
+\note{60 s. Return to the central question. In advection, the labels leave
+unseen directions unconstrained, and extrapolation happens to help the original
+test waves. In Burgers, accurate imitation merely reproduces an incomplete
+solve, while the discrete residual identifies what is wrong and supports a
+large measured improvement. In 2D, the residual itself lacks the dominant error
+source. The organizing question is what perfect fitting of the training signal
+would accomplish. A direct next experiment is to learn the unresolved-scale
+closure from a small quantity of fine data, then test whether the diagnosed
+2D failure changes. Pause here for questions; the remaining slides are backup.}
+\end{slide}
+
+\appendix
+\section{Backup}
+\begin{slide}{Backup: original hypotheses and final outcomes}
+\small
+\par\begin{tabular}{@{}p{0.05\linewidth}p{0.40\linewidth}p{0.45\linewidth}@{}}
+\toprule
+ & Hypothesis & Outcome\\
+\midrule
+H1 & Unrolling shrinks superiority. & Rejected for explicit advection; Burgers approaches parity.\\[0.22cm]
+H2 & Solver in the loop shrinks it further. & Modestly weaker explicit effect, but no elimination; seed ranges overlap.\\[0.22cm]
+H3 & More unrolling makes the learned step approach the teacher. & On training waves it already matches; the decisive difference is off the training set.\\[0.22cm]
+H4 & Superiority appears in 2D flow. & No model wins in the prescribed 2D imitation study.\\
+\bottomrule
+\end{tabular}\par
+\vspace{0.3cm}
+The follow-up certificate and residual remedies were developed after the midway study.
+\end{slide}
+
+\begin{slide}{Backup: full midway advection comparison}
+\small Median $R_{100}$, three seeds; fixed amplitude 1 unless stated.
+\vspace{0.2cm}
+\centering
+\setlength{\tabcolsep}{5pt}
+\par\begin{tabular}{@{}lrrrrcrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Explicit} && \multicolumn{4}{c}{Implicit}\\
+\cmidrule{2-5}\cmidrule{7-10}
+Recipe & $N=1$ & 2 & 5 & 10 && $N=1$ & 2 & 5 & 10\\
+\midrule
+FNO, unrolled & .36 & .27 & .14 & .20 && 1.00 & 1.11 & 1.18 & 1.53\\
+FNO, solver loop, no grad. & & .37 & .24 & .30 && & 1.19 & 1.17 & 1.13\\
+FNO, solver loop, grad. & & .34 & .22 & .23 && & 1.20 & 1.18 & 1.13\\
+ConvNet, unrolled & .60 & .42 & .21 & --- && .89 & .68 & .67 & ---\\
+FNO, varied amplitudes & .97 & .96 & .92 & --- && 1.00 & 1.00 & 1.01 & ---\\
+\bottomrule
+\end{tabular}\par
+\vspace{0.3cm}\par\raggedright
+With the implicit teacher, unrolling exposes much lower training amplitudes:
+\[
+ a_{N-1}\approx g_S^{N-1},\qquad
+ g_S=0.977\ \text{(implicit)},\quad 0.99982\ \text{(explicit)}.
+\]
+Data coverage and optimization both affect the comparison.
+\end{slide}
+
+\begin{slide}{Backup: why the certificate is valid}
+\small Discrete solution:
+\[
+ y_i=\frac{x_i+a_i y_{i-1}+b_i y_{i+1}}{1+a_i+b_i},\qquad a_i,b_i>0.
+\]
+The maximum principle gives $\min_jx_j\le y_i\le\max_jx_j$.
+Interval sweeps tighten this box while retaining every solution.
+\[
+ D(y)=\sum_i(s_i-m_i)(s_i+m_i-2y_i),\qquad
+ q_i=\begin{cases}U_i,&s_i\ge m_i,\\L_i,&s_i<m_i.\end{cases}
+\]
+Since $D$ is affine in every coordinate, $D(y)\ge D(q)$ throughout $Q$.
+Therefore $D(q)>0$ proves a strict emulator win.
+\vspace{0.2cm}\par
+Implementation: outward rounding on a $2^{-24}$ grid and exact integer gap comparisons.
+\source{Second test: 553 of 554 observed wins accepted, no false acceptance.
+Scope: the real-arithmetic discrete equation and actual stored predictions.}
+\end{slide}
+
+\begin{slide}{Backup: Picard iterations refine one time step}
+\source{$a_i(y)=0.1+4\max(y_i+y_{i-1},0)$, $b_i(y)=0.1+4\max(-y_i-y_{i+1},0)$; periodic indices.}
+\[
+ \begin{aligned}
+ -a_i(y^{(k)})y_{i-1}^{(k+1)}
+ +[1+a_i(y^{(k)})+b_i(y^{(k)})]y_i^{(k+1)}\\
+ -b_i(y^{(k)})y_{i+1}^{(k+1)}=x_i,\qquad y^{(0)}=x.
+ \end{aligned}
+\]
+\begin{itemize}\setlength\itemsep{0.18cm}
+\item Within an iteration: hold $x$ fixed and improve the same next state.
+\item Teacher: stop after $k=1$.
+\item Reference: double precision, $\|y^{(k+1)}-y^{(k)}\|_\infty<10^{-13}$.
+\item Across forecast steps: advance $x_{t+1}=M(x_t)$.
+\end{itemize}
+\takeaway{The reference removes solve error while retaining discretization error.}
+\end{slide}
+
+\begin{slide}{Backup: Burgers training budget and model capacity}
+\small
+10k training states; 2k validation states; batch 64. Select by validation residual.\par
+\vspace{0.08cm}
+\par\begin{tabular}{@{}lrrl@{}}
+\toprule
+Arm & U-Net updates & Corrector updates & Schedule\\
+\midrule
+Frozen pair & 0 & 8k & Corrector pretraining\\
+Corrector only & 0 & 16k & 8k + 8k frozen-base\\
+U-Net only & 16k & 0 & Equation loss on U-Net\\
+Joint & 8k & 16k & 8k frozen-base + 8k joint\\
+\bottomrule
+\end{tabular}\par
+\vspace{0.08cm}
+\begin{itemize}\setlength\itemsep{0.04cm}
+\item U-Net: 27,193 parameters; corrector: 6,433; pair: 33,626.
+\item Corrector: periodic 5-point convolutions, channels $4\to24\to24\to24\to1$.
+\item Common imitation pretraining; norm-one clipping; warmup/cosine Adam.
+\item Three paired seeds; no numerical solve during pair inference.
+\end{itemize}
+\source{Training: about 31 CPU minutes, including 28 for pretraining. Original dense-teacher amortization: about 640k forecasts.}
+\end{slide}
+
+\begin{slide}{Backup: 2D coarse residual and transfer protocol}
+\small With $h=0.2$ and mean-zero Fourier projection $P$:
+\[
+ m=P\!\left[\frac{x+z}{2}+\frac{h}{8}\{F(x)-F(z)\}\right],\qquad
+ B_2(z;x)=z-x-\frac{h}{6}\{F(x)+4F(m)+F(z)\}.
+\]
+\[
+ \widehat z=P\!\left[z+0.2\sigma C_\phi\!\left(\frac{[x,z,z-x,f]}{\sigma}\right)\right],
+ \quad z=E_\theta(x),\quad f=-4\cos(4y).
+\]
+\begin{itemize}\setlength\itemsep{0.12cm}
+\item FNO: width 16, four blocks. Corrector: 953 weights.
+\item 1,024 coarse training states, 256 validation states; three original FNOs.
+\item 2k frozen-base updates, then 2k joint / corrector-only; FNO-only gets 4k.
+\item Residual uses the teacher's spatial operator, with a different time rule.
+\end{itemize}
+\source{Time-refined coarse endpoints retain collocation residual 0.00335 vs teacher 0.00474.
+This diagnoses the chosen objective; it is not an impossibility result for all architectures.}
+\end{slide}
+
+\begin{slide}{Backup: selected references and reproducibility}
+\footnotesize
+\begin{itemize}\setlength\itemsep{0.05cm}
+\item Koehler \& Thuerey. \emph{Neural Emulator Superiority: When Machine Learning
+for PDEs Surpasses Its Training Data.} NeurIPS, 2025.
+\item Koehler et al. \emph{APEBench: A Benchmark for Autoregressive Neural Emulators
+of PDEs.} NeurIPS, 2024.
+\item Um et al. \emph{Solver-in-the-Loop: Learning from Differentiable Physics to
+Interact with Iterative PDE-Solvers.} NeurIPS, 2020.
+\item List et al. \emph{Differentiability in Unrolled Training of Neural Physics
+Simulators on Transient Dynamics.} CMAME, 2025.
+\item Li et al. \emph{Physics-Informed Neural Operator for Learning Partial
+Differential Equations.} ACM/IMS Journal of Data Science, 2024.
+\item McGreivy \& Hakim. \emph{Weak Baselines and Reporting Biases Lead to
+Overoptimism in Machine Learning for Fluid-Related PDEs.} Nature Machine Intelligence, 2024.
+\end{itemize}
+\vspace{0.1cm}
+\url{https://github.com/justaguyalways/emulator-superiority-unrolling}\par
+\source{All experiments use CPUs; midway and follow-up software cohorts are evaluated separately.}
+\end{slide}
+\end{document}
