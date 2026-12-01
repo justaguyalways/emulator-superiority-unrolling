@@ -42,6 +42,8 @@ a network; the archived data are included in the repository.
 | Table 4, Picard 9/13 and teacher + corrector; Figure 2 | `python src/burgers_cost_accuracy.py`, then `python src/plot_final_report.py` | `results/burgers_cost_accuracy/` |
 | Section 4.4, 2D imitation | `python src/evaluate_turbulence.py && python src/analyze_turbulence.py` | `results/turbulence_2d_2026_11_23/` |
 | Section 4.4, 2D residual training; Figure 3 | `python src/turbulence_joint.py evaluate && python src/analyze_turbulence_joint.py`, then `python src/plot_final_report.py` | `results/turbulence_joint/` |
+| Table 5, 2D adaptation arms and secondary metrics | `python src/analyze_turbulence_joint.py` | `results/turbulence_joint/results.csv` |
+| Appendices A--B, discrete solves, certificate and residual-training protocols | See the certificate, joint-training and 2D commands above | `src/burgers_frozen_certificate.py`, `src/burgers_joint.py`, `src/turbulence_joint.py` and their result archives |
 | The PDF | `cd reports && latexmk -pdf final_report.tex` | `reports/figures/`, `reports/neurips_2026.sty` |
 
 `results/burgers_cost_accuracy/` holds timings for two JAX versions on one Apple M1 CPU, because the ranking of the

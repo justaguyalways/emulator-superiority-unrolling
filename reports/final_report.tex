@@ -1,9 +1,10 @@
 % Compile in reports/ with latexmk -pdf final_report.tex (pdflatex or tectonic also work).
 \documentclass{article}
 \usepackage[preprint,nonatbib]{neurips_2026}
-\usepackage[utf8]{inputenc}
+\IfFileExists{inputenc.sty}{\usepackage[utf8]{inputenc}}{}
 \usepackage[T1]{fontenc}
-\usepackage{amsmath,amsfonts,amsthm,graphicx,booktabs,microtype,xcolor}
+\usepackage{amsmath,amsfonts,amsthm,graphicx,booktabs,xcolor}
+\IfFileExists{microtype.sty}{\usepackage{microtype}}{}
 \usepackage[hidelinks]{hyperref}
 \urlstyle{same}
 \hypersetup{pdftitle={When can a neural emulator beat its teacher?},
@@ -103,35 +104,39 @@ One implicit Burgers step from the current state $x$ to the next state $y$ solve
  B_i(y;x)=y_i-x_i+a_i(y)(y_i-y_{i-1})+b_i(y)(y_i-y_{i+1}),
  \label{eq:burgers}
 \end{equation}
-$a_i(y)=0.1+4\max(y_i+y_{i-1},0)$ and $b_i(y)=0.1+4\max(-y_i-y_{i+1},0)$, with periodic indices; the constant 0.1 represents viscosity and the maxima upwind transport. Since $a,b$ depend on $y$, the system is nonlinear. \emph{Picard iteration} freezes them at the latest guess and solves the linear system that results. The teacher performs one iteration from $y=x$; the reference iterates to convergence.
-
-An emulator that wins on some inputs is useful only if these inputs can be recognized without the reference. Let $s=S(x)$, $m=E_\theta(x)$, and let $Q=\prod_i[L_i,U_i]$ contain every solution of \eqref{eq:burgers}.
-\begin{proposition}\label{prop:cert}
-Let $q_i=U_i$ if $s_i\ge m_i$ and $q_i=L_i$ otherwise. If $D(q)>0$ for
-$D(y)=\sum_i(s_i-m_i)(s_i+m_i-2y_i)$, then the emulator is closer than the teacher to every solution in $Q$.
-\end{proposition}
-\begin{proof}
-Expanding squares, $D(y)=\|s-y\|_2^2-\|m-y\|_2^2$. Each term of $D$ is affine in $y_i$ and is minimized over $[L_i,U_i]$ at $q_i$. Hence $D(y)\ge D(q)>0$ for all $y\in Q$.
-\end{proof}
-\emph{Constructing $Q$.} Equation $B=0$ is equivalent to $y_i=(x_i+a_iy_{i-1}+b_iy_{i+1})/(1+a_i+b_i)$, an average with positive weights. If $\max_j y_j>\max_j x_j$, this average would be strictly below $\max_j y_j$ at the maximizing index, a contradiction; the minimum is analogous. Hence $\min_jx_j\le y_i\le\max_jx_j$, the initial box. A \emph{sweep} bounds $a_i,b_i$ on the current box, bounds the average, and intersects with the old box. The average increases in each neighbor and is monotone in each coefficient when the rest is fixed, so its extremes lie at interval endpoints, and evaluating the four coefficient corners keeps every solution in the box. The code uses outward rounding and integer comparisons. A simpler global contraction bound, our first attempt, was too coarse to certify any input.
+$a_i(y)=0.1+4\max(y_i+y_{i-1},0)$ and $b_i(y)=0.1+4\max(-y_i-y_{i+1},0)$, with periodic indices; the constant 0.1 represents viscosity and the maxima upwind transport. Since $a,b$ depend on $y$, the system is nonlinear. \emph{Picard iteration} freezes them at the latest guess and solves the linear system that results. The teacher performs one iteration from $y=x$; the reference iterates to convergence (Appendix~\ref{app:picard}).
+For frozen predictions $s=S(x)$ and $m=E_\theta(x)$, we certify a win by bounding every discrete solution inside a box $Q=\prod_i[L_i,U_i]$ and checking
+\begin{equation}
+ \min_{y\in Q}\big\{\|s-y\|_2^2-\|m-y\|_2^2\big\}>0.
+ \label{eq:certmain}
+\end{equation}
+The gap is affine, so its minimum occurs at a known corner. Interval sweeps narrow $Q$ without reference labels; Appendix~\ref{app:certificate} retains the enclosure construction and proof (Proposition~\ref{prop:cert}).
 
 \subsection{Training on the discrete equation (Q3, Q4)}
 \label{sec:residual}
-Perfect imitation only reproduces $S$. To give the network information that the teacher's output does not contain, we train it on the equation that the teacher solves only approximately. A small corrector $C_\phi$ receives the current state, a first guess $z$ of the next one, their difference and the mismatch:
+\paragraph{Burgers: learning a better discrete solve.} Perfect imitation only reproduces $S$. To give the network information that the teacher's output does not contain, we train it on the equation that the teacher solves only approximately. A small corrector $C_\phi$ receives the four-channel field $h(x,z)=[x,z,z-x,B(z;x)]\in\mathbb R^{60\times4}$, containing the current state, a first guess $z$ of the next one, their difference and the mismatch:
 \begin{equation}
  \widehat y=z+0.1\,C_\phi\big(x,\;z,\;z-x,\;B(z;x)\big),\qquad
  \mathcal L_B=\tfrac{1}{|\mathcal T|}\sum_{x\in\mathcal T}\rms\big(B(\widehat y;x)\big)^2 .
  \label{eq:residual}
 \end{equation}
-The loss needs no accurate solutions as labels; its minimum, zero, is attained exactly by solutions of the discrete equation. The set $\mathcal T$ holds 10,000 states from 500 new teacher trajectories, and the checkpoint with the smallest residual on 2,000 separate states is kept. The corrector has 6,433 weights (three hidden layers of 24 channels, periodic five-point convolutions) and initially leaves $z$ unchanged. To learn which ingredient matters, we compare: a frozen pretrained U-Net as guess with 8,000 updates of $\phi$ (\emph{frozen pair}); the same with 16,000 updates (\emph{corrector only}); no corrector and 16,000 updates of the U-Net weights $\theta$ (\emph{U-Net only}); and 8,000 updates of $\phi$ followed by 8,000 of both (\emph{joint}). A fifth variant corrects the teacher's output, $z=S(x)$, and thus still needs a linear solve.
+Zero loss solves the discrete equation without accurate labels; $B(z;x)$ is an input feature and $B(\widehat y;x)$ scores the output. Training uses 10,000 teacher states and 2,000 validation states. Table~\ref{tab:burgers} compares teacher correction, frozen pairs and separate or joint adaptation; Appendix~\ref{app:burgersprotocol} retains the architecture and protocol.
 
-For the 2D flow, let $F$ be the right-hand side on the $32^2$ grid (transport, viscosity 0.01, drag 0.1, forcing $-4\cos 4y$) and $P$ the projection onto its resolved Fourier modes. With step $h=0.2$, the Hermite--Simpson rule gives the residual
+\paragraph{What joint training changes.} With an emulator guess, the complete prediction and objective are
+\begin{equation}
+ \widehat y_{\theta,\phi}(x)=E_\theta(x)+0.1C_\phi\big(h(x,E_\theta(x))\big),
+ \qquad \min_{\theta,\phi}\;\mathbb E_{x\in\mathcal T}\rms\big(B(\widehat y_{\theta,\phi}(x);x)\big)^2.
+ \label{eq:joint}
+\end{equation}
+Gradients pass through the guess and all corrector features, including $B(E_\theta(x);x)$. Corrector-only continuation freezes $\theta$; U-Net-only training uses $\widehat y=E_\theta(x)$. Joint and corrector-only continuation share their initial pair and budget. Inference evaluates two networks and the local stencil without a Picard solve.
+
+\paragraph{2D: enforcing the coarse evolution equation.} Let $F$ be the $32^2$ vorticity operator (transport, viscosity 0.01, drag 0.1, forcing $-4\cos4y$) and $P$ its mean-zero Fourier projection. With recorded step $h=0.2$, the Hermite--Simpson rule reconstructs a midpoint $m$ and gives the endpoint residual
 \begin{equation}
  B_2(z;x)=z-x-\tfrac h6\{F(x)+4F(m)+F(z)\},\quad
  m=P\big[\tfrac{x+z}{2}+\tfrac h8\{F(x)-F(z)\}\big].
  \label{eq:hs}
 \end{equation}
-A 953-weight corrector and the FNOs of the first training set follow the same protocol (2,000+2,000 updates).
+A 953-weight CNN corrects three FNOs. Joint and corrector-only arms share 2,000 frozen-base updates, then receive 2,000 further updates; FNO-only training receives 4,000. All use coarse states and residual-based selection. Appendix~\ref{app:flowprotocol} gives the full method. The loss shares the teacher's spatial operator but differs in time discretization.
 
 \section{Results and supporting evidence}
 \subsection{Q1: Where does superiority come from? (Linear advection)}
@@ -198,6 +203,8 @@ These tests also correct our midway claim that varied amplitudes remove superior
 
 \paragraph{Individual wins are recognizable but worth little.} On 100 fresh waves the twelve networks beat the teacher at the first step in 541 of 1,200 cases. With 64 sweeps, the certificate of Proposition~\ref{prop:cert} accepted all 541, and 553 of 554 on a second test set, without a false acceptance. Yet using the emulator when certified and the teacher otherwise gives $R_1=0.9983$ at 4.08\,ms per wave, while a second Picard iteration gives 0.4767 at 0.90\,ms. Teacher and imitator make nearly the same error, so there is little to select. A useful improvement needs a better prediction.
 
+
+
 \subsection{Q3: Does training on the discrete equation help? (Burgers flow)}
 \label{sec:q3}
 \begin{table}[t]
@@ -224,6 +231,8 @@ Joint & $(8,16)$ & \textbf{0.038} [0.037, 0.040] & \textbf{0.047} [0.044, 0.050]
 
 \paragraph{Accuracy.} Every residual-trained variant beats the teacher in every seed (Table~\ref{tab:burgers}). Longer corrector training helps little (0.278 to 0.231), giving the U-Net the equation loss helps more (0.111), and training both is best (0.047); in each paired seed joint training beats both alternatives on both scores. Joint and corrector-only training start from the same pair and receive equally many further updates, which isolates the effect of unfreezing the U-Net; the U-Net-only comparison matches updates, but not parameters or schedule. The certificate now becomes useful: for the frozen pair it guarantees 191--197 of 200 first steps, without a false acceptance. The 20-step results are measured only.
 
+\paragraph{What the ablations establish.} Correcting the teacher's output gives 0.075 against 0.278 for a frozen U-Net pair, but retains the linear solve. Joint adaptation removes that solve and reaches 0.047: about one-fifth of corrector-only error and two-fifths of U-Net-only error. The pair has 33,626 parameters against 27,193 for the U-Net, so equal updates do not match capacity or compute. All methods follow their own predictions on the same fresh waves for all 20 steps.
+
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/burgers_cost.pdf}
@@ -235,7 +244,7 @@ Joint & $(8,16)$ & \textbf{0.038} [0.037, 0.040] & \textbf{0.047} [0.044, 0.050]
 
 \subsection{Q4: Does the remedy transfer? (Two-dimensional forced flow)}
 \label{sec:q4}
-\begin{figure}[t]
+\begin{figure}[!b]
 \centering
 \includegraphics[width=\linewidth]{figures/flow_vorticity_errors.pdf}
 \caption{2D forced flow (first test flow, step 20, seed 0): reference vorticity and errors on a common scale. Joint training does not reduce the teacher's error; a finer grid does.}
@@ -243,7 +252,29 @@ Joint & $(8,16)$ & \textbf{0.038} [0.037, 0.040] & \textbf{0.047} [0.044, 0.050]
 \end{figure}
 \paragraph{Imitation (H4 rejected in this setting).} Inputs now contain many modes of varying strength, so the artifact of Q1 is absent. On 64 test flows the median $R_{20}$ is 1.127 [1.084, 1.180] for one-step and 1.160 [1.147, 1.177] for four-step training on the same trajectories; all twelve networks lose to the teacher. Two controls show that the teacher's error is almost entirely spatial: a finer time step on the same grid gives 0.999, a finer grid ($48^2$) 0.121. (Refining the reference to $128^2$ changes it by 0.07\% of the teacher's error.)
 
-\paragraph{Residual training.} On 32 fresh flows the median $R_{20}$ is 1.153 for the original FNO, 1.150 for corrector only, 1.145 for FNO only and 1.145 for joint training. Each joint model improves on its own FNO by less than 1\%, none beats the teacher, and FNO-only training beats joint training in two of three seeds. The joint model also takes $2.5\times$ the teacher's time per step and $3.2\times$ per forecast. The controls explain the failure. The residual \eqref{eq:hs} contains only the coarse operator $F$, whereas the resolved part $w=P\omega$ of the true flow obeys
+\paragraph{A separate transfer test.} Table~\ref{tab:flowadapt} uses three FNOs from dataset 1101 and 32 fresh flows. References share the interpolated initial fields; refinement changes them by 0.073\% of the teacher--reference gap. Resolved-vorticity scores share a Fourier band; full-field scores also count unresolved power.
+
+\begin{table}[t]
+\caption{2D transfer on 32 fresh flows: median [range] over three seeds. Adapted arms receive 4,000 residual updates; the frozen pair receives 2,000.}
+\label{tab:flowadapt}
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Resolved-vorticity $R_{20}$ & Velocity $R_{20}$ & Full-field $R_{20}$\\
+\midrule
+Teacher ($32^2$) & 1.0000 & 1.000 & 1.000\\
+Spatially refined solver ($48^2$) & 0.1226 & 0.121 & 0.478\\
+Original FNO & 1.1531 [1.1246, 1.1745] & 1.235 & 1.124\\
+Frozen pair & 1.1509 [1.1210, 1.1713] & 1.234 & 1.122\\
+Corrector only & 1.1499 [1.1201, 1.1714] & 1.233 & 1.121\\
+FNO only & 1.1454 [1.1178, 1.1617] & 1.227 & 1.118\\
+Joint & 1.1447 [1.1196, 1.1635] & 1.227 & 1.117\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Residual training.} Each joint model improves on its own FNO by less than 1\%, none beats the teacher, and FNO-only training beats joint training in two of three seeds. The joint model also takes $2.5\times$ the teacher's time per step and $3.2\times$ per forecast. The controls explain the failure. The residual \eqref{eq:hs} contains only the coarse operator $F$, whereas the resolved part $w=P\omega$ of the true flow obeys
 \begin{equation}
  \partial_t w=F(w)+\big[P F_{\rm fine}(\omega)-F(P\omega)\big].
  \label{eq:closure}
@@ -253,7 +284,39 @@ The bracket, the effect of unresolved scales, is absent from the loss: even a pe
 \paragraph{Pointwise scores can reward the wrong behavior.} Multiplying the teacher's output by 0.95 gives $R_{20}=0.988$ and wins on 31 of 32 flows, although it removes 10\% of the energy. On the 64 flows a zero field scores 0.885 over steps 21--100, after the chaotic flow has decorrelated. We therefore also checked energy (joint models: within 1\%) and velocity and full-field ratios (1.227, 1.117).
 
 \section{Discussion and limitations}
-\begin{table}[t]
+
+
+\paragraph{What we learned.} One principle organizes the results (Table~\ref{tab:summary}): ask where \emph{perfect} training on the given signal would lead. Imitation leads to the teacher on the training states and leaves everything else open; a large superiority is then an accident of extrapolation that a small change of input can reverse. The equation loss leads to the discrete solution. This beats the teacher if its main error is an unfinished solve of that equation, and cannot help if the equation itself is too coarse.
+
+\paragraph{Expectations and prior work.} We expected unrolling to pull the emulator back to its teacher (H1, H2). It did so for Burgers flow, but with the explicit advection teacher it amplified the unconstrained response. H4 failed in our setting. Our results do not contradict the theory of~\cite{superiority} for linear emulators and new input distributions, or its remark that superiority is not universal. They indicate that the large effect in the nonlinear single-wave experiments stems mainly from fixed-amplitude data rather than from a general smoothing tendency. As~\cite{weak} warns, our first speed claim did not survive a stronger baseline.
+
+\paragraph{Limitations.} Three seeds describe initialization variability only. A repeat in another software version changed one advection ratio by a factor of two, so we compare within cohorts only. Advection uses one Fourier mode, and its ConvNet grid is incomplete for solver-in-the-loop training. For Burgers flow, training and evaluation share one discrete equation, so the 4.7\% concerns its solution, not the continuous PDE; other viscosities, initial conditions and grids are untested. The 2D study has one architecture, forcing and (modest) Reynolds number, and joint training slightly worsened long forecasts (median $R_{100}$ from 1.060 to 1.082 on eight flows).
+
+\paragraph{Next steps.} The principle suggests a direct test: estimate the bracket in \eqref{eq:closure} from a few fine-grid runs and add it to the residual. Problems without a fast structured solver would test the cost argument.
+
+\clearpage
+\begin{thebibliography}{9}
+\small
+\bibitem{superiority} F. Koehler and N. Thuerey. Neural emulator superiority: When machine learning for PDEs surpasses its training data. In \emph{Advances in Neural Information Processing Systems 38}, pages 183610--183652, 2025. \href{https://doi.org/10.52202/085713-5521}{doi:10.52202/085713-5521}.
+\bibitem{apebench} F. Koehler, S. Niedermayr, R. Westermann, and N. Thuerey. APEBench: A benchmark for autoregressive neural emulators of PDEs. In \emph{Advances in Neural Information Processing Systems 37}, pages 120252--120310, 2024. \href{https://doi.org/10.52202/079017-3822}{doi:10.52202/079017-3822}.
+\bibitem{mppde} J. Brandstetter, D. Worrall, and M. Welling. Message passing neural PDE solvers. In \emph{International Conference on Learning Representations}, 2022. \href{https://arxiv.org/abs/2202.03376}{arXiv:2202.03376}.
+\bibitem{list} B. List, L.-W. Chen, K. Bali, and N. Thuerey. Differentiability in unrolled training of neural physics simulators on transient dynamics. \emph{Computer Methods in Applied Mechanics and Engineering}, 433:117441, 2025. \href{https://doi.org/10.1016/j.cma.2024.117441}{doi:10.1016/j.cma.2024.117441}.
+\bibitem{sol} K. Um, R. Brand, Y. Fei, P. Holl, and N. Thuerey. Solver-in-the-loop: Learning from differentiable physics to interact with iterative PDE-solvers. In \emph{Advances in Neural Information Processing Systems 33}, pages 6111--6122, 2020. \href{https://arxiv.org/abs/2007.00016}{arXiv:2007.00016}.
+\bibitem{kochkov} D. Kochkov, J. A. Smith, A. Alieva, Q. Wang, M. P. Brenner, and S. Hoyer. Machine learning--accelerated computational fluid dynamics. \emph{Proceedings of the National Academy of Sciences}, 118(21):e2101784118, 2021. \href{https://doi.org/10.1073/pnas.2101784118}{doi:10.1073/pnas.2101784118}.
+\bibitem{pino} Z. Li, H. Zheng, N. Kovachki, D. Jin, H. Chen, B. Liu, K. Azizzadenesheli, and A. Anandkumar. Physics-informed neural operator for learning partial differential equations. \emph{ACM/IMS Journal of Data Science}, 1(3):1--27, 2024. \href{https://doi.org/10.1145/3648506}{doi:10.1145/3648506}.
+\bibitem{weak} N. McGreivy and A. Hakim. Weak baselines and reporting biases lead to overoptimism in machine learning for fluid-related partial differential equations. \emph{Nature Machine Intelligence}, 6(10):1256--1269, 2024. \href{https://doi.org/10.1038/s42256-024-00897-5}{doi:10.1038/s42256-024-00897-5}.
+\end{thebibliography}
+
+\clearpage
+\section{Contributions and acknowledgments}
+\textbf{Poornash Anandan Sangeetha} led the work up to the midway report (question and hypotheses, advection code and reproduction, the 137-run unrolling study, the amplitude explanation and its first tests, preliminary Burgers runs) and, afterwards, the locking diagnostic, the cost comparison at equal accuracy and the final report. \textbf{Abhinav Raghuvanshi} reviewed the first half and led the second: follow-up advection controls, Burgers imitation, the certificate, solver and emulator correction, joint training, the 2D study, and the first draft of the report. \textbf{Pre-existing work:} the 1D experiments follow~\cite{superiority} and use its initial-condition generator and solver parser; the code builds on JAX, Equinox, Optax, APEBench, Exponax, Trainax and PDEquinox. \textbf{AI tools:} AI assistants (Claude, Anthropic) were used substantially to survey candidate topics, write and debug experiment and analysis code, produce figures, and draft and edit the reports. We are responsible for all claims, code and citations.
+
+\section{Code and reproducibility}
+The repository \url{https://github.com/justaguyalways/emulator-superiority-unrolling} contains the code, configurations, results and trained models. Its README gives the pinned dependencies (Python 3.12, \texttt{requirements-extension.txt}) and, for every table and figure, the command and archived data behind it. Scripts generate all data from fixed seeds; all runs used CPUs.
+
+
+\section*{Summary of training signals and outcomes}
+\begin{table}[!htbp]
 \caption{Summary: error ratio that perfect training on each signal would give, and observed ratio.}
 \label{tab:summary}
 \centering
@@ -272,30 +335,75 @@ Burgers flow, joint & discrete equation & 0 (its solution is the reference) & 0.
 \end{tabular}
 \end{table}
 
-\paragraph{What we learned.} One principle organizes the results (Table~\ref{tab:summary}): ask where \emph{perfect} training on the given signal would lead. Imitation leads to the teacher on the training states and leaves everything else open; a large superiority is then an accident of extrapolation that a small change of input can reverse. The equation loss leads to the discrete solution. This beats the teacher if its main error is an unfinished solve of that equation, and cannot help if the equation itself is too coarse.
-
-\paragraph{Expectations and prior work.} We expected unrolling to pull the emulator back to its teacher (H1, H2). It did so for Burgers flow, but with the explicit advection teacher it amplified the unconstrained response. H4 failed in our setting. Our results do not contradict the theory of~\cite{superiority} for linear emulators and new input distributions, or its remark that superiority is not universal. They indicate that the large effect in the nonlinear single-wave experiments stems mainly from fixed-amplitude data rather than from a general smoothing tendency. As~\cite{weak} warns, our first speed claim did not survive a stronger baseline.
-
-\paragraph{Limitations.} Three seeds describe initialization variability only. A repeat in another software version changed one advection ratio by a factor of two, so we compare within cohorts only. Advection uses one Fourier mode, and its ConvNet grid is incomplete for solver-in-the-loop training. For Burgers flow, training and evaluation share one discrete equation, so the 4.7\% concerns its solution, not the continuous PDE; other viscosities, initial conditions and grids are untested. The 2D study has one architecture, forcing and (modest) Reynolds number, and joint training slightly worsened long forecasts (median $R_{100}$ from 1.060 to 1.082 on eight flows).
-
-\paragraph{Next steps.} The principle suggests a direct test: estimate the bracket in \eqref{eq:closure} from a few fine-grid runs and add it to the residual. Problems without a fast structured solver would test the cost argument.
-
-\section{Contributions and acknowledgments}
-\textbf{Poornash Anandan Sangeetha} led the work up to the midway report (question and hypotheses, advection code and reproduction, the 137-run unrolling study, the amplitude explanation and its first tests, preliminary Burgers runs) and, afterwards, the locking diagnostic, the cost comparison at equal accuracy and the final report. \textbf{Abhinav Raghuvanshi} reviewed the first half and led the second: follow-up advection controls, Burgers imitation, the certificate, solver and emulator correction, joint training, the 2D study, and the first draft of the report. \textbf{Pre-existing work:} the 1D experiments follow~\cite{superiority} and use its initial-condition generator and solver parser; the code builds on JAX, Equinox, Optax, APEBench, Exponax, Trainax and PDEquinox. \textbf{AI tools:} AI assistants (Claude, Anthropic) were used substantially to survey candidate topics, write and debug experiment and analysis code, produce figures, and draft and edit the reports. We are responsible for all claims, code and citations.
-
-\section{Code and reproducibility}
-The repository \url{https://github.com/justaguyalways/emulator-superiority-unrolling} contains the code, configurations, results and trained models. Its README gives the pinned dependencies (Python 3.12, \texttt{requirements-extension.txt}) and, for every table and figure, the command and archived data behind it. Scripts generate all data from fixed seeds; all runs used CPUs.
-
 \clearpage
-\begin{thebibliography}{9}
-\small
-\bibitem{superiority} F. Koehler and N. Thuerey. Neural emulator superiority: When machine learning for PDEs surpasses its training data. In \emph{Advances in Neural Information Processing Systems 38}, pages 183610--183652, 2025. \href{https://doi.org/10.52202/085713-5521}{doi:10.52202/085713-5521}.
-\bibitem{apebench} F. Koehler, S. Niedermayr, R. Westermann, and N. Thuerey. APEBench: A benchmark for autoregressive neural emulators of PDEs. In \emph{Advances in Neural Information Processing Systems 37}, pages 120252--120310, 2024. \href{https://doi.org/10.52202/079017-3822}{doi:10.52202/079017-3822}.
-\bibitem{mppde} J. Brandstetter, D. Worrall, and M. Welling. Message passing neural PDE solvers. In \emph{International Conference on Learning Representations}, 2022. \href{https://arxiv.org/abs/2202.03376}{arXiv:2202.03376}.
-\bibitem{list} B. List, L.-W. Chen, K. Bali, and N. Thuerey. Differentiability in unrolled training of neural physics simulators on transient dynamics. \emph{Computer Methods in Applied Mechanics and Engineering}, 433:117441, 2025. \href{https://doi.org/10.1016/j.cma.2024.117441}{doi:10.1016/j.cma.2024.117441}.
-\bibitem{sol} K. Um, R. Brand, Y. Fei, P. Holl, and N. Thuerey. Solver-in-the-loop: Learning from differentiable physics to interact with iterative PDE-solvers. In \emph{Advances in Neural Information Processing Systems 33}, pages 6111--6122, 2020. \href{https://arxiv.org/abs/2007.00016}{arXiv:2007.00016}.
-\bibitem{kochkov} D. Kochkov, J. A. Smith, A. Alieva, Q. Wang, M. P. Brenner, and S. Hoyer. Machine learning--accelerated computational fluid dynamics. \emph{Proceedings of the National Academy of Sciences}, 118(21):e2101784118, 2021. \href{https://doi.org/10.1073/pnas.2101784118}{doi:10.1073/pnas.2101784118}.
-\bibitem{pino} Z. Li, H. Zheng, N. Kovachki, D. Jin, H. Chen, B. Liu, K. Azizzadenesheli, and A. Anandkumar. Physics-informed neural operator for learning partial differential equations. \emph{ACM/IMS Journal of Data Science}, 1(3):1--27, 2024. \href{https://doi.org/10.1145/3648506}{doi:10.1145/3648506}.
-\bibitem{weak} N. McGreivy and A. Hakim. Weak baselines and reporting biases lead to overoptimism in machine learning for fluid-related partial differential equations. \emph{Nature Machine Intelligence}, 6(10):1256--1269, 2024. \href{https://doi.org/10.1038/s42256-024-00897-5}{doi:10.1038/s42256-024-00897-5}.
-\end{thebibliography}
+\appendix
+\section{Burgers: discrete solve and certification}
+\subsection{Picard iteration and the reference}
+\label{app:picard}
+For periodic velocity $u(\xi,t)$, the continuous equation is
+\begin{equation}
+ \underbrace{u_t}_{\text{change over time}}
+ +\underbrace{u u_\xi}_{\text{nonlinear transport}}
+ =\underbrace{\nu u_{\xi\xi}}_{\text{viscous smoothing}}.
+ \label{eq:continuousburgers}
+\end{equation}
+Transport steepens gradients and viscosity smooths them. The vectors $x,y\in\mathbb R^{60}$ in \eqref{eq:burgers} are the current and next states of its discrete benchmark.
+Starting from $y^{(0)}=x$, iteration $k$ solves
+\begin{equation}
+ -a_i(y^{(k)})y_{i-1}^{(k+1)}
+ +\big[1+a_i(y^{(k)})+b_i(y^{(k)})\big]y_i^{(k+1)}
+ -b_i(y^{(k)})y_{i+1}^{(k+1)}=x_i.
+ \label{eq:picard}
+\end{equation}
+The teacher stops at $S(x)=y^{(1)}$, so usually $B(S(x);x)\ne0$. The correction reference repeats the solve in double precision until $\|y^{(k+1)}-y^{(k)}\|_\infty<10^{-13}$. These iterations hold $x$ fixed and refine \emph{one} time step; a forecast instead advances time with $x_{t+1}=M(x_t)$. Thus the reference removes the unfinished nonlinear solve, while retaining the same grid and discrete equation; it is not an exact solution of the continuous PDE.
+
+\subsection{Per-input certificate: enclosure, proof and implementation}
+\label{app:certificate}
+An emulator that wins on some inputs is useful only if these inputs can be recognized without the reference. Let $s=S(x)$, $m=E_\theta(x)$, and let $Q=\prod_i[L_i,U_i]$ contain every solution of \eqref{eq:burgers}.
+\begin{proposition}\label{prop:cert}
+Let $q_i=U_i$ if $s_i\ge m_i$ and $q_i=L_i$ otherwise. If $D(q)>0$ for
+$D(y)=\sum_i(s_i-m_i)(s_i+m_i-2y_i)$, then the emulator is closer than the teacher to every solution in $Q$.
+\end{proposition}
+\begin{proof}
+Expanding squares, $D(y)=\|s-y\|_2^2-\|m-y\|_2^2$. Each term of $D$ is affine in $y_i$ and is minimized over $[L_i,U_i]$ at $q_i$. Hence $D(y)\ge D(q)>0$ for all $y\in Q$.
+\end{proof}
+\emph{Constructing $Q$.} Equation $B=0$ is equivalent to $y_i=(x_i+a_iy_{i-1}+b_iy_{i+1})/(1+a_i+b_i)$, an average with positive weights. If $\max_j y_j>\max_j x_j$, this average would be strictly below $\max_j y_j$ at the maximizing index, a contradiction; the minimum is analogous. Hence $\min_jx_j\le y_i\le\max_jx_j$, the initial box. A \emph{sweep} bounds $a_i,b_i$ on the current box, bounds the average, and intersects with the old box. The average increases in each neighbor and is monotone in each coefficient when the rest is fixed, so its extremes lie at interval endpoints, and evaluating the four coefficient corners keeps every solution in the box. The code uses outward rounding and integer comparisons. A simpler global contraction bound, our first attempt, was too coarse to certify any input.
+
+The implementation rounds interval endpoints outward on a $2^{-24}$ grid and uses exact integer gap comparisons. It checks input and candidate magnitudes against 1.5; stencil and gap calculations fit in signed 64-bit integers at the tested grid size. The certificate concerns the real-arithmetic discrete equation and the actual stored predictions.
+
+
+Even hindsight selection using the reference scores 0.9983: the frozen predictions offer little improvement. The twelve models share 100 independent waves. The certificate compares one step from a shared input; it does not certify a forecast after the methods' states diverge.
+
+\section{Residual-training implementation and matched comparisons}
+\subsection{Burgers corrector and joint adaptation}
+\label{app:burgersprotocol}
+The loss needs no accurate solutions as labels; its minimum, zero, is attained exactly by solutions of the discrete equation. The residual $B(z;x)$ is an \emph{input feature}, while $B(\widehat y;x)$ measures the \emph{corrected output} in the loss. The set $\mathcal T$ holds 10,000 states from 500 new teacher trajectories, and the checkpoint with the smallest residual on 2,000 separate states is kept. The corrector has 6,433 weights: periodic five-point convolutions with channels $4\to24\to24\to24\to1$, with $\tanh$ after the three hidden layers. Zero initialization of its final layer gives $\widehat y=z$ initially. To learn which ingredient matters, we compare: a frozen pretrained U-Net as guess with 8,000 updates of $\phi$ (\emph{frozen pair}); the same with 16,000 updates (\emph{corrector only}); no corrector and 16,000 updates of the U-Net weights $\theta$ (\emph{U-Net only}); and 8,000 updates of $\phi$ followed by 8,000 of both (\emph{joint}). A fifth variant corrects the teacher's output, $z=S(x)$, and thus still needs a linear solve.
+
+One loss differentiates through the first guess and all corrector features, including its residual feature. The U-Net can therefore change its guess to work with the corrector; it is no longer constrained to imitate the teacher. Corrector-only continuation holds $\theta$ fixed, while U-Net-only adaptation sets $\widehat y=E_\theta(x)$ in the same residual objective. All three adapted arms receive 16,000 residual updates after common imitation pretraining, with batch size 64 and three paired seeds. Adam uses norm-one gradient clipping, a 300-update warmup and cosine decay; peak learning rates are $10^{-4}$ for the U-Net and $3\times10^{-4}$ for the corrector. Validation is checked every 500 updates. At inference the emulator pair evaluates two networks and the local stencil, with no Picard solve or residual minimization.
+
+
+\subsection{Two-dimensional coarse operator and corrector}
+\label{app:flowprotocol}
+The teacher takes ten ETDRK2 substeps per recorded step. Evaluation uses a $96^2$ ETDRK4 reference with twenty substeps, independently checked against a $128^2$, finer-time solve. The transfer test uses 32 fresh flows and the original one-step FNOs from dataset 1101; the preceding imitation study uses 64 test flows and two independent training datasets. These tests are not pooled.
+\paragraph{2D: enforcing the coarse evolution equation.} On the periodic domain $[0,2\pi]^2$, let $P$ project onto mean-zero resolved Fourier modes ($|k_x|,|k_y|\le9$ on the $32^2$ grid). Recovering the incompressible velocity $\mathbf v(w)$ from vorticity $w$, the coarse right-hand side is
+\begin{equation}
+ F(w)=P\big[-\mathbf v(w)\cdot\nabla w+0.01\Delta w-0.1w+f\big],
+ \qquad f=-4\cos(4y).
+ \label{eq:coarse}
+\end{equation}
+Unlike Burgers, the 2D corrector receives the fixed forcing as its fourth channel. With training-field RMS $\sigma$, its prediction and loss are
+\begin{equation}
+ \begin{aligned}
+ \widehat z_{\theta,\phi}(x)&=P\!\left[z+0.2\sigma C_\phi\!\left(\frac{[x,z,z-x,f]}{\sigma}\right)\right],\qquad z=E_\theta(x),\\
+ \mathcal L_2&=\mathbb E_x\rms\!\left(\frac{B_2(\widehat z_{\theta,\phi}(x);x)}{\sigma}\right)^2.
+ \end{aligned}
+ \label{eq:flowjoint}
+\end{equation}
+The 953-weight corrector uses periodic $3\times3$ convolutions, channels $4\to8\to8\to1$, two $\tanh$ activations and a zero-initialized final layer. Three original one-step FNOs from the first training dataset receive 2,000 frozen-base corrector updates, then 2,000 joint or corrector-only updates; FNO-only adaptation receives 4,000. Training uses 1,024 states from 128 coarse flows and 256 validation states, batch size four and validation-residual selection every 200 updates. Adam uses norm-one clipping, a 100-update warmup and the same peak learning rates as Burgers. Every output is projected; inference uses the networks without a numerical time stepper. The loss uses the teacher's spatial operator, but Hermite--Simpson and ETDRK2 have different time discretizations, so even an accurate coarse trajectory can have nonzero collocation residual.
+
+
+\subsection{Interpreting the coarse residual}
+This explains why a smaller equation residual need not imply a smaller fine-reference error. The pilot time-refined coarse endpoints still have collocation-residual RMS $0.00335$ (teacher: $0.00474$), so the loss also contains time-discretization mismatch. These controls support a spatial limitation of the chosen objective; they do not establish that every coarse-trained architecture or longer training budget must fail. The $48^2$ control's resolved-vorticity ratio is 0.123 on this separate test, far below the less-than-1\% changes from residual adaptation.
+
+
 \end{document}
