@@ -1,73 +1,101 @@
-# Does neural emulator superiority survive unrolled training?
+# When can a neural emulator beat its teacher? Unrolling and correcting PDE forecasts
 
 CMU 10-749 "AI for Scientific Computing" (Fall 2026), course project.
-Abhinav Raghuvanshi (`araghuva`) and Poornash Anandan (`aanandan`).
+Abhinav Raghuvanshi (`araghuva`) and Poornash Anandan Sangeetha (`aanandan`).
 
-[Final course report (PDF)](reports/final_report.pdf) · [LaTeX source](reports/final_report.tex)
+[Final report (PDF)](reports/final_report.pdf) · [LaTeX source](reports/final_report.tex) ·
+[midway report](reports/midway_report_story.pdf)
 
-The report uses the NeurIPS 2026 preprint style and includes all three figures.
-From the repository root, build it with `cd reports && latexmk -pdf final_report.tex`
-or `cd reports && tectonic final_report.tex`. The style file is included beside the
-source, and references are embedded. The advection plot is archived in the
-November 22 extension. To rebuild the Burgers accuracy and speed plot and the 2D
-vorticity error maps from saved results, run
-`.venv/bin/python src/plot_final_report.py` from the repository root.
-[NeurIPS 2026 author kit](https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip).
+Reproduction and extension of Koehler & Thuerey, *Neural Emulator Superiority: When Machine Learning for PDEs
+Surpasses its Training Data* (NeurIPS 2025, arXiv:2510.23111).
 
-Reproduction-with-extension of Koehler & Thuerey, *Neural Emulator Superiority: When
-Machine Learning for PDEs Surpasses its Training Data* (NeurIPS 2025, arXiv:2510.23111).
+**Question.** An emulator trained only on a cheap, inaccurate solver (its *teacher*) can be more accurate than
+that solver. When does this happen, and can one rely on it?
 
-**Question.** The paper reports that an emulator trained only on trajectories of a cheap,
-inaccurate solver can be *more* accurate than that solver (superiority ratio < 1), using
-one-step training. Does the effect survive unrolled and solver-in-the-loop training, and
-what produces it?
+**Answer in five lines.**
 
-**Midway finding.** In the paper's linear-advection protocol, superiority is an
-amplitude-extrapolation artefact of training only on waves of amplitude exactly 1.
-Unrolling does not remove it for the explicit solver and flips it for the implicit one;
-a 5 % change of the test amplitude or training on diverse amplitudes removes it entirely.
+1. *Linear advection.* Superiority survives unrolled and solver-in-the-loop training. It comes from inputs that the
+   training data never show (other wave amplitudes), and a 5 % amplitude change turns it into a disadvantage.
+2. *Burgers flow, imitation.* Better imitation brings the error to the teacher's level, not below. A proved
+   per-input certificate recognizes individual wins, but selecting them lowers the error by only 0.17 %.
+3. *Burgers flow, equation training.* Training on the teacher's discrete equation, without accurate labels, reaches
+   4.7 % of the teacher's 20-step error.
+4. *Cost.* At equal accuracy this is faster than the teacher's dense solver, but slower than a tridiagonal one.
+5. *2D forced flow.* The same method fails (ratio 1.14), because the teacher's main error, its coarse grid, is
+   invisible to the coarse equation.
+
+## Where each result of the final report comes from
+
+Run every command from the repository root inside the environment described below. Nothing in this table retrains
+a network; the archived data are included in the repository.
+
+| Item in the report | Command | Archived data |
+|---|---|---|
+| Section 4.1, reproduction | `python src/analyze.py` (needs the authors' repository) | `results/summary.md` |
+| Table 2, Figure 1 | `python src/plot_final_report.py` (also prints the table values) | `results/runs/`, `results/eval_amplitude.csv` |
+| Section 4.1, locking check | `python src/advection_lock.py` | `results/advection_lock/` (weights and `lock.csv`) |
+| Section 4.1, amplitude-only prediction | `python src/analyze.py` | `results/mechanism_table.csv` |
+| Table 3, shared trajectories, same-weight scaling | `python src/analyze_extension.py` | `results/extension_2026_11_22/` |
+| Section 4.2, Burgers imitation | `python src/analyze_extension.py` | `results/extension_2026_11_22/` |
+| Section 4.2, certificate | `python src/burgers_frozen_certificate.py` | `results/burgers_frozen_certificate/` |
+| Table 4, learned methods | `python src/burgers_joint.py && python src/analyze_burgers_joint.py` | `results/burgers_joint/` |
+| Table 4, Picard 9/13 and teacher + corrector; Figure 2 | `python src/burgers_cost_accuracy.py`, then `python src/plot_final_report.py` | `results/burgers_cost_accuracy/` |
+| Section 4.4, 2D imitation | `python src/evaluate_turbulence.py && python src/analyze_turbulence.py` | `results/turbulence_2d_2026_11_23/` |
+| Section 4.4, 2D residual training; Figure 3 | `python src/turbulence_joint.py evaluate && python src/analyze_turbulence_joint.py`, then `python src/plot_final_report.py` | `results/turbulence_joint/` |
+| The PDF | `cd reports && latexmk -pdf final_report.tex` | `reports/figures/`, `reports/neurips_2026.sty` |
+
+`results/burgers_cost_accuracy/` holds timings for two JAX versions on one Apple M1 CPU, because the ranking of the
+methods depends on the software: `timing_jax0.4.38.csv` is the pinned environment (Figure 2) and
+`timing_jax0.11.2.csv` the newer one quoted in the text. Accuracies agree with the archive to about 1e-8 in both.
+
+## Environment
+
+Python 3.12 and the pinned dependencies. The authors' repository has no licence and is not redistributed here; it is
+used only for its initial-condition generator and solver parser.
+
+```bash
+python3.12 -m venv .venv && . .venv/bin/activate
+python -m pip install -r requirements-extension.txt
+mkdir -p repos
+git clone https://github.com/tum-pbs/emulator-superiority repos/emulator-superiority
+git -C repos/emulator-superiority checkout 461eb07d2714c958d43d4821abc78f2d31efff97
+```
+
+The midway cohort (`results/runs/`, 137 runs) was trained with JAX 0.11.2; all later studies use the pinned
+environment (JAX 0.4.38). The two cohorts are never pooled. No data need to be downloaded: the scripts generate all
+training and test data from fixed seeds.
 
 ## Layout
 
 | path | what |
 |---|---|
-| `src/emusup.py` | runner: config, solvers, training modes `sup` / `div_nog` / `div_wig`, rollout metrics, gain diagnostics, caching |
-| `src/run_sweep.py` | experiment grids, sharded CPU execution |
-| `src/analyze.py` | aggregates `results/runs/` into `figures/` and `results/summary.md` |
-| `src/eval_amplitude.py` | knife-edge test: re-evaluates saved emulators on rescaled test waves |
-| `src/fig_report.py`, `src/fig_story.py` | figures and table used in the midway report |
-| `results/summary.md` | auto-generated result tables for all 137 runs |
-| `results/eval_amplitude.csv`, `results/mechanism_table.csv` | knife-edge and gain/fixed-point data |
-| `results/runs/<run>/` | per run: `summary.json`, `metrics.csv` (error and superiority per step), `symbol.csv`, `symbol_amp.csv` (gain vs amplitude), `mode_rollout.csv` |
-| `figures/` | all diagnostic figures |
+| `src/emusup.py`, `src/run_sweep.py`, `run_grid.sh` | midway runner, experiment grids and launcher |
+| `src/analyze.py`, `src/eval_amplitude.py`, `src/advection_lock.py` | advection tables, rescaled-test evaluation, locking diagnostic |
+| `src/extension_study.py`, `src/analyze_extension.py`, `src/homogeneity_control.py` | follow-up advection controls and Burgers imitation |
+| `src/burgers_frozen_certificate.py` | per-input certificate |
+| `src/burgers_correction.py`, `src/burgers_emulator_correction.py`, `src/burgers_joint.py` | residual-trained correction and joint training |
+| `src/burgers_cost_accuracy.py` | cost at equal accuracy, dense and tridiagonal solvers |
+| `src/turbulence_*.py`, `src/train_turbulence.py`, `src/evaluate_turbulence.py` | 2D forced flow |
+| `src/plot_final_report.py` | all figures of the final report |
+| `results/` | archived per-run results, trained models and audits |
+| `figures/`, `src/fig_report.py`, `src/fig_story.py` | midway diagnostics and figures |
+| `EXPERIMENT_PLAN.md`, `TURBULENCE_EXPERIMENT_PLAN.md` | protocols written before the follow-up results |
 
-Large per-run artefacts (trajectories, model weights, loss curves) are not included; the
-summaries above are sufficient to regenerate every figure and table.
+The midway cohort is stored as summaries, per-step metrics and gain diagnostics. Its trajectories and most weights
+are not included; the weights needed for the locking diagnostic are in `results/advection_lock/`. The follow-up
+studies include weights, optimizer states and data.
 
-## Setup
+# Detailed records
 
-```bash
-brew install uv
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python jax "apebench==0.1.1" jaxtyping jax-tqdm lineax exponax sympy pandas matplotlib seaborn jaxopt tqdm tabulate
-mkdir -p repos && git clone https://github.com/tum-pbs/emulator-superiority repos/emulator-superiority
-```
-
-The authors' repository has no licence and is not redistributed here; it is used only for
-their initial-condition generator and solver parser, for bit-compatibility with the paper.
-Our runner is built on the MIT-licensed APEBench / Exponax / Trainax stack.
-
-## Running
+## Retraining the midway cohort
 
 ```bash
-.venv/bin/python src/run_sweep.py --grid midterm_fno --dry-run   # list configs
-./run_grid.sh midterm_fno                                         # run (cached by name)
-.venv/bin/python src/analyze.py                                   # figures + results/summary.md
-.venv/bin/python src/eval_amplitude.py                            # knife-edge test
-.venv/bin/python src/fig_report.py && .venv/bin/python src/fig_story.py   # writes to ../report/ if present
+python src/run_sweep.py --grid midterm_fno --dry-run   # list configurations
+./run_grid.sh midterm_fno                              # run (cached by name)
+python src/analyze.py && python src/eval_amplitude.py
 ```
 
-## Protocol (paper's Sec. 4.1 unless stated)
+## Midway protocol (paper's Sec. 4.1 unless stated)
 
 * 1D linear advection on 100 periodic points; explicit first-order upwind at CFL 0.9 or
   implicit first-order upwind at CFL 3.0; reference: exact ETDRK solution.
@@ -219,17 +247,7 @@ report can be rebuilt with `.venv/bin/python src/export_correction_report.py`.
 
 Use a fresh clone for reevaluation. The scripts write measurements into the
 corresponding results directories, and CPU timings depend on the machine.
-From the repository root, set up the pinned environment and the upstream 1D source
-(the 2D simulation generates its own data):
-
-```sh
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements-extension.txt
-mkdir -p repos
-git clone https://github.com/tum-pbs/emulator-superiority repos/emulator-superiority
-git -C repos/emulator-superiority checkout 461eb07d2714c958d43d4821abc78f2d31efff97
-```
+Set up the environment as described above.
 
 The [Burgers](results/burgers_joint/results.csv) and
 [2D](results/turbulence_joint/results.csv) tables contain one row per method and

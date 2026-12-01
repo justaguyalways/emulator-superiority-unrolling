@@ -1,0 +1,39 @@
+{
+  "iterations_matching_joint_one_step": 9,
+  "iterations_matching_joint_rollout20": 13,
+  "checks": {
+    "P2_difference_from_archive": [
+      3.346698718154073e-08,
+      3.804152404196515e-08
+    ],
+    "P4_difference_from_archive": [
+      8.011236629634766e-08,
+      2.6563881261321143e-08
+    ],
+    "tridiagonal_vs_dense_max_difference_K1": 8.198653848046078e-07,
+    "tridiagonal_vs_dense_max_difference_K9": 9.97056894491699e-07,
+    "tridiagonal_vs_dense_max_difference_K13": 9.964657116112718e-07,
+    "joint_seed0_one_step_ratio_difference_from_archive": 3.5386513233537364e-09,
+    "joint_seed1_one_step_ratio_difference_from_archive": 3.684680643933902e-09,
+    "joint_seed2_one_step_ratio_difference_from_archive": 3.390968013328166e-09,
+    "emulator_only_seed0_one_step_ratio_difference_from_archive": 1.049506925809851e-08,
+    "emulator_only_seed1_one_step_ratio_difference_from_archive": 9.884960822104105e-09,
+    "emulator_only_seed2_one_step_ratio_difference_from_archive": 9.336759559941399e-09,
+    "correction_only_seed0_one_step_ratio_difference_from_archive": 2.4506225770881684e-08,
+    "correction_only_seed1_one_step_ratio_difference_from_archive": 2.3133678861420037e-08,
+    "correction_only_seed2_one_step_ratio_difference_from_archive": 2.6578773459906557e-08,
+    "previous_pair_seed0_one_step_ratio_difference_from_archive": 2.8300971066652636e-08,
+    "previous_pair_seed1_one_step_ratio_difference_from_archive": 2.6421077492511102e-08,
+    "previous_pair_seed2_one_step_ratio_difference_from_archive": 3.249769997548668e-08
+  },
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "machine": "arm",
+  "devices": "[CpuDevice(id=0)]",
+  "versions": {
+    "jax": "0.4.38",
+    "jaxlib": "0.4.38",
+    "equinox": "0.13.8",
+    "numpy": "2.5.5"
+  },
+  "repeats": "median of 31 warmed, synchronized calls"
+}

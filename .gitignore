@@ -7,3 +7,8 @@ results/logs/
 results/runs/*/trj.npz
 results/runs/*/model.eqx
 results/runs/*/loss.csv.gz
+reports/*.aux
+reports/*.log
+reports/*.out
+reports/*.fls
+reports/*.fdb_latexmk
