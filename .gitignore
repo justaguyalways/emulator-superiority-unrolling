@@ -15,11 +15,4 @@ reports/*.fdb_latexmk
 reports/*.nav
 reports/*.snm
 reports/*.toc
-final_presentation/*.aux
-final_presentation/*.log
-final_presentation/*.out
-final_presentation/*.fls
-final_presentation/*.fdb_latexmk
-final_presentation/*.nav
-final_presentation/*.snm
-final_presentation/*.toc
+talk_figures/

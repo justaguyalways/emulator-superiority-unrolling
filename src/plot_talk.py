@@ -1,10 +1,14 @@
-"""Figures for the final presentation (final_presentation/slides.pdf), drawn from archived results; no training, no JAX.
+"""Figures for the final presentation, drawn from archived results; no training, no JAX.
 
-    python src/plot_talk.py
+    python src/plot_talk.py [OUTPUT_FOLDER]      (default: talk_figures/ in this repository)
+
+The slides live in https://github.com/justaguyalways/emulator-superiority-final-presentation ;
+pass its figures/ folder as OUTPUT_FOLDER (its Makefile does this with `make figures`).
 
 Every figure uses one colour per role: teacher (cheap solver) orange, network blue, exact answer black,
 a better solver green. Labels are written for a general audience. Numbers match reports/final_report.pdf.
 """
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -20,7 +24,7 @@ from plot_final_report import midway_runs, UNIT, VARIED
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-OUT = ROOT / "final_presentation" / "figures"
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "talk_figures"
 TEACHER, NETWORK, GOOD, MIXED, PURPLE = "#d9661f", "#2563c9", "#178a5b", "#0f9aa8", "#7a4fc4"
 INK, GREY, LIGHT = "#1b2a41", "#6b7685", "#e6eaef"
 
