@@ -1,0 +1,505 @@
+% Study guide for the final presentation. Build in this folder:  make   (or: latexmk -pdf study_guide.tex)
+% It shows pictures of the slides, taken from slides.pdf, so build the slides first.
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[lining]{XCharter}
+\usepackage[lining]{FiraSans}
+\renewcommand{\familydefault}{\rmdefault}
+\usepackage[a4paper,margin=22mm,top=20mm,bottom=22mm]{geometry}
+\usepackage{graphicx,booktabs,array,longtable,xcolor,enumitem,titlesec,fancyhdr,microtype,needspace}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\deck}{slides.pdf}
+
+\definecolor{ink}{HTML}{1B2A41}
+\definecolor{teacher}{HTML}{D9661F}
+\definecolor{network}{HTML}{2563C9}
+\definecolor{good}{HTML}{178A5B}
+\definecolor{muted}{HTML}{6B7685}
+\definecolor{soft}{HTML}{EEF3FB}
+\definecolor{rule}{HTML}{C9D2DD}
+\color{ink}
+
+\titleformat{\section}{\sffamily\Large\bfseries\color{ink}}{Part \thesection.}{0.5em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{network}}{}{0em}{}
+\titlespacing*{\section}{0pt}{14pt}{5pt}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+\setlist{itemsep=2pt,topsep=3pt,leftmargin=1.4em}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\color{muted}Study guide \textperiodcentered\ When can a neural network beat the solver that trained it?}
+\fancyfoot[C]{\sffamily\footnotesize\color{muted}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\newtcolorbox{keybox}{colback=soft,colframe=network,boxrule=0pt,leftrule=1.4mm,arc=0pt,
+  left=3mm,right=3mm,top=1.6mm,bottom=1.6mm,fontupper=\sffamily}
+\newcommand{\T}[1]{{\color{teacher}\textbf{#1}}}
+\newcommand{\N}[1]{{\color{network}\textbf{#1}}}
+\newcommand{\lab}[1]{{\sffamily\bfseries\color{ink}#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% One numbered idea in Part 2.
+\newcommand{\idea}[2]{\par\needspace{3\baselineskip}\vspace{2pt}{\sffamily\bfseries\color{network}#1}\ \ #2\par}
+% One slide: {number and title}{time}{page in the deck}{text beside the picture}
+\newcommand{\slide}[4]{\par\vspace{7pt}\pagebreak[1]%
+  {\sffamily\bfseries\color{network}Slide #1}\hfill{\sffamily\small\color{muted}#2}\par\nopagebreak\vspace{2pt}%
+  \begin{minipage}[t]{0.36\linewidth}\vspace{0pt}%
+    {\setlength{\fboxsep}{0pt}\color{rule}\fbox{\includegraphics[page=#3,width=\dimexpr\linewidth-1pt]{\deck}}}%
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.61\linewidth}\vspace{0pt}\small #4\end{minipage}\par}
+\newcommand{\say}[1]{\lab{Say:} ``#1''}
+\newcommand{\readfig}[1]{\lab{Read the picture:} #1\par\vspace{2pt}}
+\newcommand{\readmath}[1]{\lab{Read the formula:} #1\par\vspace{2pt}}
+% One question and answer.
+\newcommand{\qa}[2]{\par\needspace{4\baselineskip}\vspace{3pt}{\sffamily\bfseries\color{network}#1}\par\nopagebreak\vspace{1pt}#2\par}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title
+\thispagestyle{empty}
+{\sffamily
+{\color{network}\small\bfseries 10-749 Final project \textperiodcentered\ Study guide}\par\vspace{5pt}
+{\LARGE\bfseries When can a neural network beat\\[2pt] the solver that trained it?\par}\vspace{5pt}
+{\large\color{muted}Everything you need to present the project and answer questions, starting from zero\par}}
+\vspace{6pt}
+\begin{keybox}
+\textbf{How this guide is organised.} Each part does one job, and nothing is said twice.\\[2pt]
+\begin{tabular}{@{}L{0.07\linewidth}L{0.88\linewidth}@{}}
+Part 1 & The whole project in one minute.\\
+Part 2 & Eight basic ideas. Read this if the field is new to you.\\
+Part 3 & The talk, slide by slide: how to read each picture and formula, and what to say.\\
+Part 4 & Questions you may be asked, with short answers. The details live here.\\
+Part 5 & One page to keep open during questions: the key numbers and a word list.
+\end{tabular}
+\end{keybox}
+
+% ------------------------------------------------------------------ 1
+\section{The project in one minute}
+Imagine a student who learns only by copying a teacher's worked answers. The teacher is fast but makes small mistakes.
+Can the student score better than the teacher on the exam? Normally you would say no.
+A 2025 research paper found that, for neural networks, the answer is sometimes yes. \textbf{We asked when that happens and whether you can count on it.}
+
+In our project:
+\begin{itemize}
+  \item the \T{teacher} is a fast computer program that predicts how a wave or a fluid moves (a \emph{solver});
+  \item the \N{student} is a neural network trained on the teacher's output;
+  \item the exam is a comparison with a slow, very accurate solution, the \textbf{answer key}.
+\end{itemize}
+
+We tested three physical problems. In each one the teacher makes a different kind of mistake.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{0.17\linewidth}L{0.24\linewidth}L{0.52\linewidth}@{}}
+\toprule
+\textbf{Problem} & \textbf{Teacher's mistake} & \textbf{What we found}\\
+\midrule
+Moving wave & The wave slowly fades, though it should not. & The student does win, but by accident, and a 5\% change in the wave turns the win into a loss.\\
+Steepening wave & It stops solving each step too early. & Copying the teacher only gets the student as good as the teacher. Training the student on the teacher's \emph{equation} instead cuts the error 21-fold.\\
+Swirling 2D flow & Its grid is too coarse. & The same trick fails, because the equation is written on the same coarse grid and so has the same blind spot.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keybox}
+\textbf{The one lesson.} A student that only copies its teacher ends up like its teacher.
+It can reliably do better only if its training gives it information about the teacher's main mistake.
+\end{keybox}
+
+% ------------------------------------------------------------------ 2
+\section{Eight ideas you need first}
+\idea{1. Simulating physics.}{A computer stores, for example, the height of a wave at 100 points in a row. That set of points is the
+\textbf{grid}, and the numbers on it are the \textbf{state}. The computer predicts the future in small jumps in time, called
+\textbf{time steps}: from the state now it computes the state a moment later, then does it again. Many steps in a row make a
+\textbf{forecast}. The rule for each step comes from an equation of physics.}
+
+\idea{2. Solvers and their mistakes.}{The program that computes each step is a \textbf{solver}. Careful solvers are accurate but slow.
+Quick ones cut corners, so every step is slightly wrong. Three kinds of corner-cutting appear in our project:}
+\begin{itemize}
+  \item \textbf{Fading.} A simple rule blurs the wave a little at every step, so it slowly shrinks. The real wave would not.
+  \item \textbf{Stopping early.} Sometimes the next state can only be found by improving a guess again and again. Each improvement is a
+        \emph{round}. A quick solver does one round and stops.
+  \item \textbf{A coarse grid.} With few grid points, small details cannot be shown at all, like a low-resolution photo.
+\end{itemize}
+
+\idea{3. Neural networks.}{A neural network is a flexible formula with thousands of adjustable numbers. \textbf{Training} means showing it
+examples (this input should give that output) and adjusting the numbers until it gets the examples right.
+It learns only what the examples show. On anything else it guesses, and nothing controls those guesses.}
+
+\idea{4. The student copies the teacher.}{We run the quick solver to produce examples of the form ``state now \(\rightarrow\) state one step later''.
+The network learns to take that step by itself. To forecast, we apply the network again and again, each time to its own output.
+A network used this way is called an \emph{emulator}. It is useful because it can be much faster than a solver.}
+
+\idea{5. The answer key.}{To grade a forecast we need the truth. For the moving wave we know it exactly. For the steepening wave we let the
+solver do as many rounds as it needs. For the 2D flow we use a much finer grid. The answer key is used \textbf{only for grading}.
+The network never sees it, so anything it gains cannot come from having seen the answers.}
+
+\idea{6. The score.}{At every step of a forecast we measure how far it is from the answer key, and add these distances up.
+We do this for the network and for the teacher. Then \textbf{score = network's total error \(\div\) teacher's total error}.
+Below 1 the network wins: 0.5 means half the teacher's error. Above 1 the teacher wins: 2 means twice the error.}
+
+\idea{7. Runs.}{Training starts from random numbers, so two trainings never give exactly the same network. We train every setting three times.
+We report the middle result and the range from lowest to highest.}
+
+\idea{8. What the network is trained to match.}{This is the \textbf{training signal}, and it is what the whole project turns on. We use two kinds.
+\emph{Copying:} match the teacher's output, either one step at a time or several steps in a row with the network continuing from its own
+output (this second version is called \textbf{unrolled training}). \emph{The equation:} make the answer satisfy the equation the teacher
+is trying to solve (explained at slide 10).}
+
+% ------------------------------------------------------------------ 3
+\section{The talk, slide by slide}
+You have 15 minutes, then 5 minutes of questions, and the time is kept strictly. The times below add up to about 13\(\frac12\) minutes,
+which leaves a small buffer. A natural split is Poornash on slides 1--7 and Abhinav on slides 8--16, since that follows who led each half.
+The small tracker at the top of every slide (Setup, Q1, Q2, Q3, Q4, Lessons) shows the audience where you are.
+The words under ``Say'' are a guide, not a script to memorise.
+
+\lab{The formulas.} Several slides carry one short formula, because the audience is mathematical. You do not have to read a formula
+aloud: point at it and say the sentence in words. Every symbol used on the slides is in this table.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{0.09\linewidth}L{0.37\linewidth}@{\hspace{0.04\linewidth}}L{0.09\linewidth}L{0.37\linewidth}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Symbol} & \textbf{Meaning}\\
+\midrule
+\(x\) & the state now & \(a_t\) & the wave's height after \(t\) steps\\
+\(y\) & the true next state & \(g(a)\) & the factor one step multiplies the height by\\
+\(y^*_t\) & the answer key at step \(t\) & \(A(y)\) & the table of numbers in the steepening-wave step\\
+\(S\) & one step of the teacher & \(B\) & the mismatch: what is left over when an answer is put into the equation\\
+\(E_\theta\) & one step of the network; \(\theta\) are its adjustable numbers & \(s,\ m\) & the teacher's and the network's answer for one step\\
+\(S^{\,t},\ E_\theta^{\,t}\) & the step applied \(t\) times in a row & \(Q,\ D\) & the box that contains the true answer; the test for a win\\
+\(\lVert\cdot\rVert\) & distance between two states & \(\bar\omega,\ F,\ R\) & the large swirls; the coarse-grid equation; the push from small swirls\\
+\(N,\ H\) & steps in a training forecast; steps in a test forecast & \(n\) & the number of grid points\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\slide{1. Title}{0:15}{1}{
+\say{We are Abhinav and Poornash. Our question is simple: when can a neural network beat the solver that trained it, and can you rely on it?}}
+
+\slide{2. A surprising claim}{1:00}{2}{
+\readfig{The \T{teacher} (fast solver) produces the training data for the \N{student} (network). The answer key at the bottom grades both and is never used for training.}
+\say{To predict how a wave or a fluid moves, a computer steps forward in time with a program called a solver. Accurate solvers are slow;
+fast ones make small mistakes. So people train neural networks on a fast solver's output. You would expect such a network to be, at best,
+as good as that solver. But Koehler and Thuerey showed at NeurIPS 2025 that it can be more accurate. We ask when this happens and whether
+we can rely on it. It matters because training data usually come from cheap, imperfect solvers.}}
+
+\slide{3. How we keep score}{0:50}{3}{
+\readfig{The bar is the score. Left of 1 (blue) the network wins; right of 1 (orange) the teacher wins.}
+\readmath{Top: the network's error, added over all \(H\) steps. Bottom: the same for the teacher.
+\(E_\theta^{\,t}(x)\) means ``start from \(x\) and apply the network \(t\) times''.}
+\say{A forecast repeats the learned step many times, each time on its own output. We measure the error against the answer key over the
+whole forecast, for the network and for the teacher, and divide the two. Below one, the network wins; one half means half the teacher's
+error. Everything is trained three times, and we show the middle run and the range.}}
+
+\slide{4. Three problems}{0:50}{4}{
+\readfig{Solid line: the wave now. Dashed line: the wave at another time. The square shows a 2D flow; red and blue are fluid spinning in opposite directions.}
+\readmath{A subscript means ``rate of change'': \(u_t\) in time, \(u_x\) in space. First: the wave \(u\) only slides along at speed \(c\).
+Second: the speed is the height itself, so tall parts catch up and the wave steepens; the right-hand side is friction, which smooths.
+Third: the spin \(\omega\) is carried by the flow, smoothed, slowed and stirred (\(f\)).}
+\say{We chose three problems so that the teacher's mistake is different in each. In a moving wave, the teacher lets the wave fade although it
+should not. In a steepening wave, each step needs rounds of refinement and the teacher stops after one. In a swirling 2D flow, the teacher's
+grid is too coarse for the small swirls. That gives four questions: where does the win come from, does copying beat the teacher on a harder
+problem, can a different training signal do it, and does that carry over to 2D.}}
+
+\slide{5. Longer training made the win bigger}{1:00}{5}{
+\readfig{Left to right: the network is trained to forecast more steps. Up and down: the score. Below the dashed line the network wins.
+\N{Blue}: against teacher A. Purple: against teacher B. Shaded bands: the range of the three runs.}
+\readmath{For each of \(N\) steps in a row, compare the network's forecast with the teacher's, square the difference and add up.
+Training picks the network's numbers \(\theta\) to make this small. \(N=1\) is plain one-step copying.}
+\say{First the moving wave. The original paper trained on single steps. A common alternative is unrolled training: the network forecasts
+several steps from its own outputs, and each is compared with the teacher. We expected this to pull the network back to its teacher.
+The opposite happened. Against teacher A the score fell from 0.36 to 0.14, so the win grew. Against teacher B, which fades a lot, this network
+does not win. So the way we train does not explain the win. Where does it come from?}}
+
+\slide{6. The wave stops fading}{1:15}{6}{
+\readfig{Left to right: steps of one forecast. Up and down: the height of the wave. Black dashes: the exact wave, always 1.
+\T{Orange}: the teacher's wave keeps shrinking. \N{Blue}: the network's wave shrinks a little and then stays flat.
+Teal dashes: a network trained on mixed heights shrinks like the teacher.}
+\readmath{Next height = factor \(\times\) current height. The teacher's factor is 0.99982 at every height, so its wave shrinks forever.
+The network's factor is 0.99983 at height 1 but exactly 1 at a slightly lower height \(a^*\). Once the wave gets there, it stays.}
+\say{This is the height of the wave during a forecast. The exact wave never fades. The teacher's wave fades a little at every step.
+All our training waves have height exactly one, and there the network copies the teacher. But just below one the data say nothing, and
+networks usually fade less there. So the network's wave fades a bit and then stops. It stays closer to the exact answer, so it looks better
+than its teacher. The line at the bottom says this in symbols: the wave settles where one step keeps its height exactly.}}
+
+\slide{7. A 5\% change breaks the win}{1:00}{7}{
+\readfig{Left to right: the height of the test wave. Up and down: the score at step 100; each grid line is ten times the one below.
+\N{Blue} (trained on height 1): a deep dip exactly at 1, far above 1 on both sides. Teal (trained on mixed heights): flat, close to 1.}
+\readmath{\(x\mapsto a\,E_\theta(x/a)\): divide the wave by its height \(a\), apply the network, multiply back.
+The network then always works at height 1.}
+\say{If that explanation is right, changing the height of the test wave should break the win. It does. At height one the score is 0.23.
+At 0.95 or 1.05 it is 2.8 and 2.9: a four-times win becomes a three-times loss. If we train on mixed heights, the win mostly disappears.
+And if we make the same trained network treat all heights alike, as the true equation does, the score goes to one.
+So the large win comes from what the training data leave open. It is real, but fragile.}}
+
+\slide{8. Better copying only reaches the teacher}{0:55}{8}{
+\readfig{Each bar is the score for networks trained on 1, 2 or 5-step forecasts. Dots: the three runs. Dashed line: the teacher (score 1).}
+\readmath{\(A(y)\,y=x\) is a set of linked equations for the next state \(y\). The numbers in \(A\) depend on \(y\) itself,
+so it cannot be solved in one go. One round puts the current guess \(y^{(k)}\) into \(A\) and solves for a better guess \(y^{(k+1)}\).}
+\say{Now a harder problem: a wave that steepens into sharp fronts. Each time step means solving an equation that depends on its own answer, so it is solved in rounds of
+refinement, and the teacher stops after one round. Fronts form on their own, so the network cannot avoid new shapes. When we make the network copy better, by training on
+longer forecasts, the score moves from 1.89 to 1.59 to 1.01. It reaches the teacher and stops there. Only one of twelve networks beats it.
+A perfect copy of the teacher is the teacher.}}
+
+\slide{9. Proving a win}{0:55}{9}{
+\readfig{\T{Orange dot}: the teacher's answer. \N{Blue dot}: the network's answer. Every point right of the dashed line is closer to the network.
+The box is a region that must contain the true answer. The whole box is on the blue side, so the network is certainly closer.}
+\readmath{\(D(y)\) = the teacher's squared distance to \(y\) minus the network's. If it is positive, the network is closer.
+When the squares are multiplied out, the \(y^2\) parts cancel, so \(D\) changes in a straight-line way with \(y\).
+Such a function is smallest at a corner of the box, so one check covers the whole box.}
+\say{The network still wins on some inputs. Can we tell which ones without the answer key? Yes. Using the structure of the equation, we compute
+a box that must contain the true answer. The test for ``closer to the network'' is linear, so checking one corner of the box proves the win for that input.
+This test caught all 541 wins in 1,200 tests, with no false alarms. But using the network only where it provably wins lowers the error by just
+0.17 percent, because the copy and its teacher make nearly the same mistake. We need a better training signal.}}
+
+\slide{10. Train on the equation}{0:50}{10}{
+\readfig{Follow the arrows. The \N{main network} makes a first guess of the next state and the \N{small fixer} corrects it.
+The equation check measures how badly the result breaks the equation. Training (green) pushes that mismatch to zero.}
+\readmath{\(B(\hat y;x)=A(\hat y)\,\hat y-x\): put the proposed answer \(\hat y\) into the equation and see what is left over.
+Nothing left over means solved. Training makes the average squared leftover as small as possible.}
+\say{Here is the idea. The teacher's mistake is that it stops solving early, but we know the equation it is solving. So for any answer we can
+measure what is left over when we put it into the equation, and train the networks to push that mismatch to zero. No accurate answers are needed.
+And now perfect training leads to the fully solved step, which is better than the teacher.}}
+
+\slide{11. The error drops 21-fold}{0:45}{11}{
+\readfig{Shorter bars are better. \T{Teacher}: 1.00. Best copying network: 1.01. Trained on the equation: 0.23 (fixer only),
+0.11 (main network only), \N{0.047} (both together). The small black marks show the range of the three runs.}
+\say{It works. Training both networks together on the equation brings the error down to 4.7 percent of the teacher's, twenty-one times
+smaller, in all three runs. It beats the teacher on 96 to 99 percent of test forecasts. Training only one of the two networks gives 0.23
+or 0.11, so both parts matter.}}
+
+\slide{12. The fair cost check}{1:00}{12}{
+\readfig{Left is faster, lower is more accurate. Each curve is a solver doing more rounds, from 1 (top) to 13 (bottom).
+\T{Orange}: solving the teacher's way. Green: a solver that uses the structure of the problem. \N{Star}: the network.
+The dashed line is the network's accuracy; compare the methods along it.}
+\readmath{\(O(n)\) against \(O(n^3)\): with \(n\) grid points, the work of the structured method grows like \(n\) and that of the
+general method like \(n\times n\times n\). Here \(n=60\).}
+\say{Is it also faster? To be fair, we compare at equal accuracy. The solver needs 13 rounds per step to match the network.
+Done the teacher's way that takes 110 milliseconds, so the network, at 6 milliseconds, is 18 times faster. But in this equation each point
+only talks to its neighbours. A solver that uses that structure needs under 2 milliseconds, three times faster than the network.
+So the accuracy gain is solid, but the speed gain holds only against a weak baseline.}}
+
+\slide{13. In 2D the idea fails}{1:10}{13}{
+\readfig{First square: the true flow. The other three show errors, on the same colour scale; paler is better.
+The \N{network's} error is no smaller than the \T{teacher's}. The finer-grid solver's error is almost blank.}
+\readmath{How the large swirls \(\bar\omega\) change = what the coarse-grid equation says (\(F\)) + a push from the small swirls (\(R\)).
+Our training equation has only \(F\).}
+\say{Does the idea carry over to 2D flow? No. Copying loses: all twelve networks score above one. Training on the equation gives 1.145, still no
+win. Two checks tell us why. A finer grid cuts the error to 0.12, while finer time steps on the same grid change nothing. So the teacher's
+main mistake is its coarse grid. And the equation we train on lives on that same grid, so it cannot see the small swirls either.}}
+
+\slide{14. One question explains every result}{0:50}{14}{
+\readfig{Read each row left to right: the problem, what the network was trained to match, what a perfectly trained network would be, and the score we measured.}
+\say{One question explains all of this: if training worked perfectly, what would the network become? Copying gives the teacher on the inputs
+it saw, and anything elsewhere; that is the fragile win. With mixed heights, or on the steepening wave, copying simply gives the teacher.
+Training on the equation gives the fully solved step, a real win. In 2D the equation is itself coarse, so even perfect training cannot beat
+the teacher.}}
+
+\slide{15. Limitations}{0:40}{15}{
+\say{Our limits. The problems are small and simple. Three runs show only the spread from random starts. A software update changed one result
+by a factor of two, so we only compare runs made with the same version. The 4.7 percent is measured against the fully solved equation on the
+same grid, not against the true physics. And our first claim, 1.8 times faster than the teacher, did not survive the fair comparison.}}
+
+\slide{16. The main insight}{0:25}{16}{
+\say{So: a network beats its teacher reliably only when its training signal carries information about the teacher's main mistake.
+Thank you. We are happy to take questions.}}
+
+\vspace{6pt}
+\lab{Backup slides (17--23), for questions.}
+17: what we predicted before the experiments and what happened.
+18: every moving-wave result in one table.
+19: why the wave stops fading.
+20: what a ``round'' is and why the proof works.
+21: what the 2D equation misses, and how scores can mislead.
+22: sizes, networks and training settings.
+23: references.
+
+% ------------------------------------------------------------------ 4
+\clearpage
+\section{Questions you may be asked}
+Answers are short on purpose. A word in \emph{italics} is the technical name a questioner might use.
+
+\needspace{7\baselineskip}\subsection{The big picture}
+\qa{Why does this matter?}{Most networks of this kind are trained on data from cheap, imperfect solvers. If a network can dependably beat such a
+solver, cheap data is enough. If the win is fragile, a reported improvement may vanish on slightly different inputs. We show which is which.}
+\qa{How can a student beat its teacher at all?}{Training only fixes what the network does on the examples it saw. Everywhere else it guesses.
+A guess can land closer to the truth than the teacher, or further away; we observed both. A dependable win needs a training signal that
+contains something the teacher's output lacks.}
+\qa{What did you add to the original paper?}{(1) A study of 137 training runs showing that unrolled training does not remove the win.
+(2) The cause of the win, confirmed by three tests. (3) A proven test that recognises single wins. (4) A reliable alternative, training on
+the equation, with a fair cost comparison. (5) A case where that alternative fails, with the reason.}
+\qa{Did you get the same numbers as the paper?}{Yes. With their one-step training, our scores at step 50 are 0.42 and 0.65 against teacher A
+(paper: 0.49 and 0.60) and 0.98 and 0.86 against teacher B (paper: the same). All lie within the spread the paper reports.}
+\qa{Does your work contradict the paper?}{No. Its theory is about a simpler kind of network and about test inputs that differ from training,
+and it says the win is not universal. We show that the large win in its single-wave experiments comes mainly from all training waves having the same height.}
+
+\needspace{7\baselineskip}\subsection{How we measured}
+\qa{Why add up the error over the whole forecast?}{So that nobody can pick one lucky step. The paper often quotes the score at a single step;
+when we do that, the slide says so (``at step 100'').}
+\qa{Only three runs. Can you trust the differences?}{We always show the range, and the main effects are far larger than it:
+0.23 against 2.8, and 0.047 against 1. Where ranges overlap, for example 0.22--0.24 against 0.14, we only say ``somewhat weaker''.}
+\qa{Why is the answer key never used for training?}{Because the question is what a network can learn from the teacher alone. Training on
+accurate answers would be a different and easier problem.}
+
+\needspace{7\baselineskip}\subsection{The moving wave (slides 5--7)}
+\qa{What are teacher A and teacher B?}{Two quick solvers for the same wave. Teacher A takes small time steps and keeps 99.982\% of the wave's height
+per step. Teacher B takes steps about three times larger and keeps only 97.7\%. (\emph{Explicit} and \emph{implicit upwind schemes}.)}
+\qa{What exactly does ``the wave stops fading'' mean?}{Each step multiplies the wave's height by some factor (the \emph{gain}).
+For teacher A it is 0.99982, so the wave shrinks a little every time. The network uses the same factor at height 1, but a factor above 1
+slightly below it. Its wave therefore shrinks until the factor is exactly 1, and then holds. We checked this directly: all six networks
+trained on height 1 reach a factor of exactly 1 by step 400, with the wave resting between 0.991 and 0.999.}
+\qa{Why does the network fade less below height 1?}{No training example tells it what to do there, since every example has height exactly 1.
+What it does there is an accident of how the network happens to be built and trained. In most runs the factor rises above 1. In one run it does not,
+and that network holds the wave in another way, by adding a small shift and extra ripples.}
+\qa{How strong is the evidence that height is the cause?}{Knowing only the wave's height, we can predict the score. At step 100 the teacher has lost
+0.0176 of the height and the network 0.0039. Their ratio is 0.22; the measured score is 0.23. Over 41 runs, prediction and measurement
+agree with a correlation of 0.96. The three tests on slide 7 then confirm it.}
+\qa{The network is better on the test waves. Isn't that a real win?}{On those waves, yes. But it depends on the test waves having exactly the
+training height. Five percent away, the 4\(\times\) win is a 3\(\times\) loss. You cannot rely on a win like that.}
+\qa{Why did longer training forecasts make the win bigger?}{We ruled out one reason: it is not that longer training simply shows the network more
+examples. When every setting was trained on the very same examples, the score still improved (0.257, 0.197, 0.160). Teacher A fades so little
+that training never leaves heights close to 1, so lower heights stay uncontrolled. We do not claim to know the full reason.}
+\qa{Why is teacher B different?}{Teacher B fades a lot, so longer training forecasts do show the network lower heights, and it learns to
+copy the teacher there. Below those heights it fades even more than the teacher, so it loses. Guessing outside the examples can help or hurt.
+The other network type we tried improved against teacher B (0.89 to 0.67), so this also depends on the network.}
+\qa{What is ``teacher in the loop''?}{A version of unrolled training in which the teacher takes its step from wherever the network currently is,
+and that becomes the target (\emph{solver-in-the-loop}). It weakened the win a little (0.22--0.24 against 0.14) but did not remove it.}
+\qa{How do you ``make the network treat all heights alike''?}{Before giving a wave to the network we rescale it to height 1, and afterwards we
+scale the result back. The network itself is unchanged and gives the same answers on height-1 waves, but it can no longer behave differently
+at other heights. The real wave equation has this property. The score moved from 0.454 to 1.003 for one network type, and from 0.16--0.26 to
+1.16--1.30 for the other.}
+\qa{Do mixed training heights remove the win completely?}{Mostly. For our main network the score is 0.92--1.01. The other network type keeps a
+moderate win (0.639) that neither mixed heights nor rescaling removes. Our midway report said ``completely'', and the final report corrects that.}
+
+\needspace{7\baselineskip}\subsection{The steepening wave: copying and the proof (slides 8--9)}
+\qa{What is this problem, and why choose it?}{It is the simplest model of a fluid that carries itself along (\emph{Burgers' equation}).
+Fast parts catch up with slow parts, so smooth waves grow sharp fronts. The shapes change by themselves, so the ``same height'' loophole of
+the moving wave cannot occur.}
+\qa{What is a ``round''?}{Here the next state is defined by an equation that contains the next state itself, so it cannot be computed in one go.
+A round takes the current guess, simplifies the equation with it, and solves that for a better guess (\emph{Picard iteration}).
+The teacher does one round. The answer key repeats until the guess no longer changes. Both use the same grid, so stopping early is the teacher's only mistake.}
+\qa{Why does copying stop at the teacher's level?}{Because a perfect copy is the teacher. As training lengthened, the difference between network and
+teacher fell from 0.0059 to 0.0000044, and the score moved to 1.015.}
+\qa{How does the proof work? Is it a real proof?}{Yes, for one time step. First, the equation makes every value of the true answer an average of
+nearby values, and an average cannot exceed the largest value it averages. That traps the answer in a box, which we then shrink by repeating the
+argument. Second, ``closer to the network than to the teacher'' holds either on a whole side of a straight line or not at all, so checking the
+box's worst corner is enough. It says nothing about later steps, where network and teacher have moved apart.}
+\qa{If it finds every win, why isn't it useful?}{Because the wins are tiny. Even choosing between network and teacher with full knowledge of the
+answer gives a score of 0.9983. One extra round of the teacher gives 0.48, and takes less time.}
+
+\needspace{7\baselineskip}\subsection{The steepening wave: training on the equation (slides 10--12)}
+\qa{Isn't this just a physics-informed neural network?}{It is a relative. Those methods train on the physical equation. We train on the
+\emph{teacher's own version} of the equation, on the teacher's grid, and ask whether that alone can beat the teacher. It can when the teacher's
+mistake is stopping early. It cannot when the mistake is the grid.}
+\qa{Why two networks?}{The fixer is told where the first guess breaks the equation and repairs it. The main network learns to make guesses that
+are easy to repair. Alone they reach 0.23 and 0.11; together 0.047.}
+\qa{Is the winner simply bigger?}{Partly a fair point. The pair has 33,626 adjustable numbers and the main network alone 27,193.
+The cleanest comparison is ``both together'' against ``fixer only'': same starting point, same amount of training, and 0.047 against 0.23.}
+\qa{Is the 4.7\% measured against real physics?}{No. It is measured against the fully solved equation on the same 60-point grid. That is the
+right answer key for a teacher whose mistake is stopping early, but it is not the exact physics. This is on the limitations slide.}
+\qa{So is the network faster or not?}{At equal accuracy it is 18 times faster than solving the teacher's way and 3 times slower than a solver that
+uses the structure of the problem. Training also costs about 31 minutes of computer time per network.}
+\qa{What does ``uses the structure'' mean?}{In this equation every grid point is linked only to its two neighbours (a \emph{tridiagonal} system).
+Such systems can be solved very quickly. The teacher's code ignores this and treats every point as linked to every other (a \emph{dense} solve).}
+\qa{Why did you withdraw ``1.8 times faster''?}{It compared the network with the one-round teacher, which is 21 times less accurate, and with the slow
+way of solving. At equal accuracy and against a good solver the order reverses. A newer software version also reversed it.}
+\qa{Then why not just run more rounds?}{For this small problem that is indeed the fastest route. What we find interesting is that a
+network reaches the accuracy of 13 rounds without ever seeing an accurate answer. Problems with no fast solver are untested.}
+
+\needspace{7\baselineskip}\subsection{The 2D flow (slide 13)}
+\qa{What is the flow?}{A fluid in a square, stirred steadily and slowed by friction (\emph{Kolmogorov flow}). It forms swirls of many sizes.
+The teacher uses a 32\(\times\)32 grid; the answer key uses 96\(\times\)96.}
+\qa{How do you know the teacher's mistake is the grid?}{Two checks. Smaller time steps on the same grid give a score of 0.999, which is no help.
+A finer 48\(\times\)48 grid gives 0.12.}
+\qa{Would a bigger network or longer training fix it?}{No. Even a network that satisfied the coarse equation perfectly would score about 0.999,
+because that equation leaves out the push that small swirls give to large ones (the \emph{closure} or \emph{subgrid} term).
+The training signal is the limit.}
+\qa{What would fix it?}{A signal that includes the missing push, for example an estimate from a few fine-grid runs added to the equation.
+That is our proposed next step.}
+\qa{Why did you also check energy?}{Because the score can reward the wrong thing. Shrinking the teacher's output by 5\% scores 0.988 and ``wins'' on
+31 of 32 flows while removing 10\% of the energy. Once the flow has forgotten where it started, predicting no flow at all scores 0.885.
+Our networks keep the energy within 1\%.}
+
+\needspace{7\baselineskip}\subsection{General}
+\qa{The problems are small. Does this generalise?}{The numbers will not, and the limitations slide says so. The question on slide 14 should:
+ask what a perfectly trained network would be. It gave the right answer in all three problems.}
+\qa{What did not work?}{Three things. Our first network type for the steepening wave became unstable, so we switched to another. Our first, simpler
+version of the proof was too loose to confirm any win. And our first speed claim failed the fair comparison.}
+\qa{What surprised you?}{That longer training forecasts made the win bigger, and that a 5\% change of the wave reversed it.}
+\qa{Who did what?}{Poornash led the first half: the question, the moving-wave experiments and the explanation of the win. Later he added the direct
+check that the wave stops fading, the fair cost comparison and the final report. Abhinav led the second half: the follow-up tests, the steepening wave,
+the proof, training on the equation and the 2D flow.}
+\qa{Did you use AI tools?}{Yes. An AI assistant helped write and debug code, make figures and draft text. We checked the results and are responsible
+for every claim. The report says so.}
+\qa{What would you do next?}{Add the missing small-swirl effect to the 2D training equation, try problems that have no fast solver, and use more runs
+and more varied inputs.}
+
+% ------------------------------------------------------------------ 5
+\clearpage
+\section{One page to keep open}
+\needspace{7\baselineskip}\subsection{Key numbers}
+{\small\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}L{0.55\linewidth}L{0.4\linewidth}@{}}
+\toprule
+\textbf{What} & \textbf{Number}\\
+\midrule
+Moving wave, teacher A: training on 1 step \(\rightarrow\) 5 steps & score 0.36 \(\rightarrow\) 0.14\\
+Height kept per step: teacher A / teacher B / exact & 99.982\% / 97.7\% / 100\%\\
+Score at step 100 for test height 1.00 / 0.95 / 1.05 & 0.23 / 2.8 / 2.9\\
+Trained on mixed heights & 0.92--1.01\\
+Same network, all heights treated alike & 0.45 \(\rightarrow\) 1.00\\
+Steepening wave, copying, 1 / 2 / 5 training steps & 1.89 / 1.59 / 1.01; 1 of 12 networks wins\\
+The proof & finds all 541 wins, no false alarms; gain 0.17\%\\
+Trained on the equation: fixer / main network / both & 0.23 / 0.11 / \textbf{0.047} (21 times smaller)\\
+Forecasts on which ``both'' beats the teacher & 96--99\%\\
+Time at equal accuracy (13 rounds) & 110\,ms teacher's way; 6.1\,ms network; 1.9\,ms good solver\\
+2D flow: copying / trained on the equation & 1.13--1.16 / 1.145\\
+2D flow: finer time steps / finer grid & 0.999 / 0.12\\
+Training runs & 137 in the first half; 3 per setting\\
+\bottomrule
+\end{tabular}}
+
+\needspace{7\baselineskip}\subsection{Words you may hear, and what they mean here}
+{\footnotesize\renewcommand{\arraystretch}{1.02}
+\begin{longtable}{@{}L{0.27\linewidth}L{0.69\linewidth}@{}}
+\toprule
+\textbf{Word} & \textbf{Meaning}\\
+\midrule
+\endhead
+PDE & The physics equation that says how the state changes in space and time.\\
+Numerical solver, scheme & The program that computes one time step after another.\\
+Emulator, surrogate & A network trained to do the solver's step: our \N{student}.\\
+Reference & The answer key.\\
+Emulator superiority & The student beating its teacher: a score below 1.\\
+Error ratio & The score.\\
+Rollout, autoregressive & Forecasting by applying the step again and again to its own output.\\
+Unrolled training, \(N\) & Training on forecasts of \(N\) steps instead of single steps.\\
+Solver-in-the-loop & Teacher in the loop (see Part 4).\\
+Advection & The moving-wave problem.\\
+Upwind scheme & The simple solver used as teacher for the moving wave.\\
+Explicit / implicit & Teacher A / teacher B. Implicit steps can be larger but fade the wave more.\\
+Numerical damping, diffusion & The fading that a solver adds by mistake.\\
+Amplitude & The wave's height.\\
+Gain & The factor by which one step multiplies the height.\\
+Fourier mode & One pure, evenly repeating wave. Our training waves are single ones.\\
+Out of distribution, extrapolation & Inputs unlike the training examples; what the network does there.\\
+FNO, ConvNet, U-Net & Three network types. FNO is our main one for the moving wave and the 2D flow; the U-Net is used for the steepening wave.\\
+Burgers' equation & The steepening-wave problem.\\
+Viscosity & Friction inside the fluid; it smooths sharp fronts.\\
+Picard iteration & One round of refinement.\\
+Dense / tridiagonal solve & The slow way / the fast way to do a round (see Part 4).\\
+Residual & The mismatch: how badly an answer breaks the equation.\\
+Physics-informed loss & Training on an equation instead of on example answers.\\
+Corrector & The small fixer network.\\
+Joint training & Training the main network and the fixer together.\\
+Ablation & Removing one ingredient to see whether it matters, such as ``fixer only''.\\
+Certificate & The proof that the network wins on a given input.\\
+Navier--Stokes & The equations of fluid flow, used for the 2D problem.\\
+Vorticity & How fast the fluid spins at each point; what the 2D pictures show.\\
+Closure, subgrid term & The effect of swirls too small for the grid on the swirls it can show.\\
+Median, seed & The middle of the three runs; the random start of one run.\\
+JAX & The software library all our code uses.\\
+\bottomrule
+\end{longtable}}
+
+\end{document}

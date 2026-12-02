@@ -1,5 +1,6 @@
-% Final talk (15 min + 5 min questions). Build in reports/:  latexmk -pdf final_talk.tex
-% Figures: python src/plot_talk.py  (writes reports/talk_figures/).  Numbers match final_report.pdf.
+% Final presentation (15 min + 5 min questions). Build in this folder:  make   (or: latexmk -pdf slides.tex)
+% Figures: python src/plot_talk.py from the repository root (writes final_presentation/figures/).
+% All numbers match reports/final_report.pdf. See README.md in this folder.
 \documentclass[aspectratio=169,10pt]{beamer}
 \usepackage[T1]{fontenc}
 \usepackage[sfdefault,lining]{FiraSans}
@@ -149,7 +150,7 @@
 % ================================================================== 4 roadmap
 \begin{frame}{Three problems, each with a different teacher mistake}
 \centering\vskip1mm
-\includegraphics[width=0.82\textwidth]{talk_figures/problems.pdf}\par\vskip0.5mm
+\includegraphics[width=0.82\textwidth]{figures/problems.pdf}\par\vskip0.5mm
 {\small\renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}L{0.31\textwidth}@{\hspace{0.035\textwidth}}L{0.31\textwidth}@{\hspace{0.035\textwidth}}L{0.31\textwidth}@{}}
 $u_t+c\,u_x=0$ & $u_t+u\,u_x=\nu\,u_{xx}$ & $\omega_t+\mathbf v\!\cdot\!\nabla\omega=\nu\Delta\omega-\alpha\,\omega+f$\\[0.8mm]
@@ -176,7 +177,7 @@ $u_t+c\,u_x=0$ & $u_t+u\,u_x=\nu\,u_{xx}$ & $\omega_t+\mathbf v\!\cdot\!\nabla\o
 \end{column}
 \begin{column}{0.55\textwidth}
 \centering
-\includegraphics[width=\linewidth]{talk_figures/unroll.pdf}\par
+\includegraphics[width=\linewidth]{figures/unroll.pdf}\par
 {\scriptsize\muted{Moving wave, 100-step forecasts. Line: middle of 3 runs; band: range.}}
 \end{column}
 \end{columns}
@@ -188,7 +189,7 @@ $u_t+c\,u_x=0$ & $u_t+u\,u_x=\nu\,u_{xx}$ & $\omega_t+\mathbf v\!\cdot\!\nabla\o
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.52\textwidth}
 \centering
-\includegraphics[width=0.92\linewidth]{talk_figures/lock.pdf}
+\includegraphics[width=0.92\linewidth]{figures/lock.pdf}
 \end{column}
 \begin{column}{0.44\textwidth}
 \begin{enumerate}\setlength{\itemsep}{1.6mm}
@@ -211,7 +212,7 @@ The height alone predicts the score (correlation 0.96, 41 runs).}}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.52\textwidth}
 \centering\vskip1mm
-\includegraphics[width=\linewidth]{talk_figures/amplitude.pdf}
+\includegraphics[width=\linewidth]{figures/amplitude.pdf}
 \end{column}
 \begin{column}{0.44\textwidth}
 \begin{itemize}\setlength{\itemsep}{3mm}
@@ -239,7 +240,7 @@ The height alone predicts the score (correlation 0.96, 41 runs).}}
 \end{column}
 \begin{column}{0.53\textwidth}
 \centering
-\includegraphics[width=0.88\linewidth]{talk_figures/burgers_copy.pdf}\par
+\includegraphics[width=0.88\linewidth]{figures/burgers_copy.pdf}\par
 {\scriptsize\muted{60 grid points, 20-step forecasts. Dots: the three runs.}}
 \end{column}
 \end{columns}
@@ -309,7 +310,7 @@ Perfect training gives $B=0$, the \G{fully solved step}: better than the teacher
 % ================================================================== 11 Q3 result
 \begin{frame}{Training on the equation cuts the error 21-fold}
 \centering\vskip1mm
-\includegraphics[width=0.8\textwidth]{talk_figures/burgers_fix.pdf}\par\vskip2.5mm
+\includegraphics[width=0.8\textwidth]{figures/burgers_fix.pdf}\par\vskip2.5mm
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.31\textwidth}\small
 \textbf{Both networks trained together:} \N{4.7\%} of the teacher's error (all runs 4.4--5.0\%).
@@ -328,7 +329,7 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.52\textwidth}
 \centering\vskip1mm
-\includegraphics[width=\linewidth]{talk_figures/cost.pdf}
+\includegraphics[width=\linewidth]{figures/cost.pdf}
 \end{column}
 \begin{column}{0.44\textwidth}
 \begin{itemize}\setlength{\itemsep}{2.6mm}
@@ -345,7 +346,7 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 \stage{5}
 \begin{frame}{In 2D flow the same idea fails, and we know why}
 \centering
-\includegraphics[width=0.7\textwidth]{talk_figures/flow.pdf}\par
+\includegraphics[width=0.7\textwidth]{figures/flow.pdf}\par
 {\scriptsize\muted{One test flow after 20 steps. The three error maps share one colour scale.}}\par\vskip1.5mm
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.5\textwidth}
@@ -475,7 +476,7 @@ One teacher-B run at length 10 diverged and stays in the median.}}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.5\textwidth}
 \centering\vskip1mm
-\includegraphics[width=\linewidth]{talk_figures/gain.pdf}
+\includegraphics[width=\linewidth]{figures/gain.pdf}
 \end{column}
 \begin{column}{0.46\textwidth}
 \begin{itemize}\setlength{\itemsep}{2.4mm}

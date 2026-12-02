@@ -1,4 +1,4 @@
-"""Figures for the final talk (reports/final_talk.pdf), drawn from archived results; no training, no JAX.
+"""Figures for the final presentation (final_presentation/slides.pdf), drawn from archived results; no training, no JAX.
 
     python src/plot_talk.py
 
@@ -20,7 +20,7 @@ from plot_final_report import midway_runs, UNIT, VARIED
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-OUT = ROOT / "reports" / "talk_figures"
+OUT = ROOT / "final_presentation" / "figures"
 TEACHER, NETWORK, GOOD, MIXED, PURPLE = "#d9661f", "#2563c9", "#178a5b", "#0f9aa8", "#7a4fc4"
 INK, GREY, LIGHT = "#1b2a41", "#6b7685", "#e6eaef"
 
