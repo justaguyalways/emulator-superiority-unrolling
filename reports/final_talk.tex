@@ -3,7 +3,7 @@
 \documentclass[aspectratio=169,10pt]{beamer}
 \usepackage[T1]{fontenc}
 \usepackage[sfdefault,lining]{FiraSans}
-\usepackage{textcomp,array}
+\usepackage{textcomp,array,amsmath,amssymb}
 \usepackage{booktabs,graphicx,tikz,appendixnumberbeamer}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \tikzset{rbox/.style={draw=#1, line width=1.2pt, rounded corners=3pt, align=center, fill=white}}
@@ -52,6 +52,11 @@
 \setbeamertemplate{footline}{%
   \hbox to\paperwidth{\hskip9mm{\tiny\color{muted}When can a neural network beat the solver that trained it?}%
   \hfill{\tiny\color{muted}\insertframenumber}\hskip9mm}\vskip2.5mm}
+
+% A quiet grey box for the one formula a slide may carry.
+\definecolor{mathbg}{HTML}{F3F5F8}
+\newcommand{\mathbox}[2][\linewidth]{{\setlength{\fboxsep}{1.8mm}\colorbox{mathbg}{\parbox{\dimexpr#1-3.6mm}{\centering #2}}}}
+\newcommand{\nrm}[1]{\lVert #1\rVert}
 
 % A one-line conclusion at the bottom of a slide.
 \newcommand{\takeaway}[1]{%
@@ -118,13 +123,15 @@
 \begin{column}{0.47\textwidth}
 \begin{itemize}\setlength{\itemsep}{3mm}
   \item \textbf{Forecast:} apply the learned step again and again, each time to its own output.
-  \item \textbf{Error:} distance to the answer key, added up over all forecast steps.
+  \item \textbf{Error:} distance to the answer key, added up over all $H$ forecast steps.
   \item \textbf{Score} = network's error \by\ teacher's error.
   \item Every setting is trained 3 times from different random starts. We show the middle run and the range.
 \end{itemize}
 \end{column}
 \begin{column}{0.49\textwidth}
-\centering\vskip7mm
+\centering
+\mathbox{$\displaystyle \text{score}=\frac{\sum_{t=1}^{H}\nrm{E_\theta^{\,t}(x)-y^*_t}}{\sum_{t=1}^{H}\nrm{S^{\,t}(x)-y^*_t}}$\\[1.2mm]
+{\footnotesize $S$: teacher's step \qquad $E_\theta$: network's step\\ $y^*_t$: answer key at step $t$ \qquad $\nrm{\cdot}$: distance}}\par\vskip4mm
 \begin{tikzpicture}[x=28mm, font=\small]
   \fill[network!12] (0,0) rectangle (1,1.2);
   \fill[teacher!12] (1,0) rectangle (2,1.2);
@@ -133,8 +140,7 @@
   \draw[line width=1.2pt, ink] (0,0) -- (2,0);
   \foreach \v in {0,0.5,1,1.5,2} \draw[line width=1pt] (\v,0) -- ++(0,-0.12) node[below]{\v};
   \draw[line width=2.4pt, ink] (1,0) -- (1,1.2);
-  \node[font=\footnotesize, muted] at (1,-0.95) {score};
-\end{tikzpicture}\par\vskip4mm
+\end{tikzpicture}\par\vskip2mm
 {\small A score of 0.5 means \N{half of the teacher's error}.}
 \end{column}
 \end{columns}
@@ -143,9 +149,10 @@
 % ================================================================== 4 roadmap
 \begin{frame}{Three problems, each with a different teacher mistake}
 \centering\vskip1mm
-\includegraphics[width=0.94\textwidth]{talk_figures/problems.pdf}\par\vskip1mm
+\includegraphics[width=0.82\textwidth]{talk_figures/problems.pdf}\par\vskip0.5mm
 {\small\renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}L{0.31\textwidth}@{\hspace{0.035\textwidth}}L{0.31\textwidth}@{\hspace{0.035\textwidth}}L{0.31\textwidth}@{}}
+$u_t+c\,u_x=0$ & $u_t+u\,u_x=\nu\,u_{xx}$ & $\omega_t+\mathbf v\!\cdot\!\nabla\omega=\nu\Delta\omega-\alpha\,\omega+f$\\[0.8mm]
 \T{Teacher's mistake:} the wave fades, though it should not (teacher A a little, B a lot). &
 \T{Teacher's mistake:} each step needs rounds of refinement; it stops after one. &
 \T{Teacher's mistake:} its grid is too coarse to show small swirls.\\[1.5mm]
@@ -159,15 +166,15 @@
 \stage{2}
 \begin{frame}{Training on longer forecasts made the win bigger}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.4\textwidth}
-\begin{itemize}\setlength{\itemsep}{1.6mm}
-  \item \textbf{Unrolled training:} the network forecasts several steps from its own outputs, each compared with the teacher.
+\begin{column}{0.42\textwidth}
+\begin{itemize}\setlength{\itemsep}{1mm}
+  \item \textbf{Unrolled training:} copy the teacher over $N$ steps of the network's own forecast.\\[0.8mm]
+        \mathbox{$\displaystyle\min_\theta\ \sum_{k=1}^{N}\nrm{E_\theta^{\,k}(x)-S^{\,k}(x)}^2$}
   \item \textbf{We expected} this to pull the network back to its teacher.
-  \item \textbf{Teacher A} (fades a little): the win grows, \N{0.36 \to\ 0.14}.
-  \item \textbf{Teacher B} (fades a lot): no win for this network.
+  \item \textbf{Teacher A} (fades a little): the win grows, \N{0.36 \to\ 0.14}. \textbf{Teacher B} (fades a lot): no win.
 \end{itemize}
 \end{column}
-\begin{column}{0.57\textwidth}
+\begin{column}{0.55\textwidth}
 \centering
 \includegraphics[width=\linewidth]{talk_figures/unroll.pdf}\par
 {\scriptsize\muted{Moving wave, 100-step forecasts. Line: middle of 3 runs; band: range.}}
@@ -180,18 +187,23 @@
 \begin{frame}{The network stops the wave from fading, by accident}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.52\textwidth}
-\centering\vskip1mm
-\includegraphics[width=\linewidth]{talk_figures/lock.pdf}
+\centering
+\includegraphics[width=0.92\linewidth]{talk_figures/lock.pdf}
 \end{column}
 \begin{column}{0.44\textwidth}
-\begin{enumerate}\setlength{\itemsep}{2mm}
+\begin{enumerate}\setlength{\itemsep}{1.6mm}
   \item The exact wave never fades. The \T{teacher's} wave fades a little at every step.
   \item Every training wave has height exactly 1. There the \N{network} copies the teacher.
   \item Below height 1 the data say nothing. Networks usually fade \emph{less} there, so the wave \N{stops fading}.
-\end{enumerate}\vskip2mm
-{\small Wave height alone predicts the score\\(correlation 0.96 over 41 runs).}
+\end{enumerate}
 \end{column}
 \end{columns}
+\vfill
+\mathbox[\textwidth]{\small $a_{t+1}=g(a_t)\,a_t$\qquad
+\T{Teacher:} $g\equiv 0.99982$\qquad \N{Network:} $g(1)=0.99983$, but $g(a^*)=1$ at $a^*\!\approx 0.995$\\[0.6mm]
+{\footnotesize $a_t$: wave height after $t$ steps.\quad $g$: the factor one step multiplies it by.\quad
+The height alone predicts the score (correlation 0.96, 41 runs).}}
+\vskip0.5mm
 \end{frame}
 
 % ================================================================== 7 Q1 tests
@@ -206,7 +218,7 @@
   \item \textbf{Test height 0.95 or 1.05:} score \N{0.23} \to\ \T{2.8} and \T{2.9}.
         A 4\x\ win becomes a 3\x\ loss.
   \item \textbf{Train on mixed heights:} the win mostly disappears (0.92--1.01).
-  \item \textbf{Make the same network treat all heights alike,} as the true equation does: 0.45 \to\ 1.00.
+  \item \textbf{Make the same network scale like the equation,} $x\mapsto a\,E_\theta(x/a)$ with $a=\max|x|$: 0.45 \to\ 1.00.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -218,15 +230,16 @@
 \begin{frame}{Harder problem: better copying only reaches the teacher}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.44\textwidth}
-\begin{itemize}\setlength{\itemsep}{1.6mm}
-  \item \textbf{Steepening wave:} each step is solved by rounds of refinement. The \T{teacher stops after one round.}
+\begin{itemize}\setlength{\itemsep}{1.2mm}
+  \item \textbf{Steepening wave:} the next state $y$ solves $A(y)\,y=x$, and the matrix $A$ depends on $y$ itself.
+  \item \textbf{One round} of refinement: $A\big(y^{(k)}\big)\,y^{(k+1)}=x$. The \T{teacher stops after one round.}
   \item Sharp fronts form on their own, so new shapes are unavoidable.
   \item Better copying moves the score to the teacher's level: \textbf{1.89 \to\ 1.59 \to\ 1.01}. Only 1 of 12 networks wins.
 \end{itemize}
 \end{column}
 \begin{column}{0.53\textwidth}
 \centering
-\includegraphics[width=0.9\linewidth]{talk_figures/burgers_copy.pdf}\par
+\includegraphics[width=0.88\linewidth]{talk_figures/burgers_copy.pdf}\par
 {\scriptsize\muted{60 grid points, 20-step forecasts. Dots: the three runs.}}
 \end{column}
 \end{columns}
@@ -243,17 +256,17 @@
   \fill[teacher!10] (-0.6,2.4) -- (0.197,2.4) -- (1.509,-0.6) -- (-0.6,-0.6) -- cycle;
   \draw[dashed, line width=1pt, muted] (0.197,2.4) -- (1.509,-0.6);
   \draw[line width=1.4pt, ink, fill=white] (1.95,0.2) rectangle (3.5,1.5);
-  \node[align=center, font=\scriptsize] at (2.725,0.85) {all possible\\true answers};
-  \fill[teacher] (-0.1,0.9) circle (1.2mm) node[above=1mm, font=\small\bfseries]{teacher};
-  \fill[network] (1.5,1.6) circle (1.2mm) node[above=1mm, font=\small\bfseries]{network};
+  \node[align=center, font=\scriptsize] at (2.725,0.85) {box $Q$:\\all possible\\answers};
+  \fill[teacher] (-0.1,0.9) circle (1.2mm) node[above=1mm, font=\small\bfseries]{teacher $s$};
+  \fill[network] (1.5,1.6) circle (1.2mm) node[above=1mm, font=\small\bfseries]{network $m$};
   \node[network, font=\scriptsize\bfseries] at (2.6,2.15) {closer to the network};
   \node[teacher, font=\scriptsize\bfseries, align=center] at (0.25,-0.25) {closer to\\the teacher};
 \end{tikzpicture}
 \end{column}
 \begin{column}{0.58\textwidth}
 \begin{itemize}\setlength{\itemsep}{1.2mm}
-  \item Without knowing the true answer, we compute a \textbf{box that must contain it}.
-  \item If the whole box is closer to the network, the network \N{provably wins} on that input.
+  \item Without knowing the true answer $y$, we compute a \textbf{box $Q$ that must contain it}.
+  \item The network wins if $D(y)=\nrm{s-y}^2-\nrm{m-y}^2>0$. $D$ is linear in $y$, so one corner of $Q$ \N{proves the win}.
   \item It caught all 541 wins in 1,200 tests, with no false alarms.
   \item But using the network only where it provably wins lowers the error by just \T{0.17\%}.
 \end{itemize}
@@ -268,26 +281,27 @@
 \centering\vskip2mm
 \begin{tikzpicture}[font=\small, >={Stealth[length=2.4mm]}, node distance=8mm,
   size/.style={minimum height=11mm, text width=25mm}]
-  \node[align=center] (x) {current\\state};
+  \node[align=center] (x) {current\\state $x$};
   \node[rbox=network, size, right=of x] (g) {\N{main network}\\{\footnotesize first guess}};
   \node[rbox=network, size, right=of g] (f) {\N{small fixer}\\{\footnotesize corrects the guess}};
-  \node[align=center, right=of f] (y) {next\\state};
-  \node[rbox=ink, size, below=8mm of f, text width=50mm] (c) {\textbf{equation check}\\{\footnotesize how badly does the answer\\break the equation?}};
+  \node[align=center, right=of f] (y) {next\\state $\hat y$};
+  \node[rbox=ink, size, below=7mm of f, text width=50mm] (c) {\textbf{equation check}\\{\footnotesize mismatch $B(\hat y;x)=A(\hat y)\,\hat y-x$}};
   \draw[->, line width=1.2pt] (x) -- (g);
   \draw[->, line width=1.2pt] (g) -- (f);
   \draw[->, line width=1.2pt] (f) -- (y);
   \draw[->, line width=1.2pt] (y) |- (c);
   \draw[->, dashed, line width=1.2pt, good] (c.west) -| node[pos=0.75, left, font=\footnotesize\bfseries, align=right]{training:\\push the mismatch\\to zero} (g.south);
-\end{tikzpicture}\par\vskip6mm
+\end{tikzpicture}\par\vskip2.5mm
+\mathbox[\textwidth]{Training both networks:\quad $\displaystyle\min\ \mathbb E_x\,\nrm{B\big(\hat y(x);x\big)}^2$\qquad\quad $B=0\iff$ fully solved step}\par\vskip3mm
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.31\textwidth}\small
-The teacher's mistake is that it \T{stops solving early}. We know the equation it is solving.
+The teacher \T{stops solving early}, so its own answer leaves $B\neq 0$.
 \end{column}
 \begin{column}{0.31\textwidth}\small
-So we can measure how badly \emph{any} answer breaks it. No accurate answers are needed for training.
+$B$ needs only $x$ and the equation: no accurate answers are used in training.
 \end{column}
 \begin{column}{0.31\textwidth}\small
-Perfect training gives the \G{fully solved step}, which is better than the teacher.
+Perfect training gives $B=0$, the \G{fully solved step}: better than the teacher.
 \end{column}
 \end{columns}
 \end{frame}
@@ -320,7 +334,7 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 \begin{itemize}\setlength{\itemsep}{2.6mm}
   \item The solver needs \textbf{13 rounds} to match the network's accuracy. Times: one wave, one laptop CPU.
   \item \T{Teacher's general-purpose solver:} 110\,ms. The \N{network} (6.1\,ms) is \textbf{18\x\ faster}.
-  \item \G{A solver that uses the structure} (each point talks only to its neighbours): 1.9\,ms, \textbf{3\x\ faster} than the network.
+  \item \G{A solver that uses the structure} ($A$ links only neighbours: $O(n)$ per round, not $O(n^3)$): 1.9\,ms, \textbf{3\x\ faster} than the network.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -331,20 +345,20 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 \stage{5}
 \begin{frame}{In 2D flow the same idea fails, and we know why}
 \centering
-\includegraphics[width=0.74\textwidth]{talk_figures/flow.pdf}\par
+\includegraphics[width=0.7\textwidth]{talk_figures/flow.pdf}\par
 {\scriptsize\muted{One test flow after 20 steps. The three error maps share one colour scale.}}\par\vskip1.5mm
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.47\textwidth}
-\begin{itemize}\setlength{\itemsep}{1.6mm}
+\begin{column}{0.5\textwidth}
+\begin{itemize}\setlength{\itemsep}{1.2mm}
   \item Copying: all 12 networks lose (1.13--1.16).
   \item Training on the equation: \T{1.145}, still no win.
+  \item \G{A finer grid} gives 0.12; finer time steps 0.999. The mistake is the \textbf{coarse grid}.
 \end{itemize}
 \end{column}
-\begin{column}{0.49\textwidth}
-\begin{itemize}\setlength{\itemsep}{1.6mm}
-  \item \G{A finer grid} gives 0.12; finer time steps give 0.999. The teacher's main mistake is its \textbf{coarse grid}.
-  \item Our training equation lives on that grid, so it cannot see the small swirls either.
-\end{itemize}
+\begin{column}{0.46\textwidth}
+\mathbox{\small True large swirls:\quad $\partial_t\bar\omega=F(\bar\omega)+R$\\[0.6mm]
+Our training equation:\quad $\partial_t\bar\omega=F(\bar\omega)$\\[0.8mm]
+{\footnotesize $R$: the push from swirls smaller than the grid.\\ The coarse equation cannot see it.}}
 \end{column}
 \end{columns}
 \end{frame}
@@ -360,11 +374,11 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 \toprule
 \textbf{Problem} & \textbf{Trained to match} & \textbf{Perfect training gives} & \textbf{What we saw}\\
 \midrule
-Moving wave, height 1 & teacher's output & the teacher on seen inputs; \emph{anything} elsewhere & 0.14--1.53, fragile\\
-Same, mixed heights & teacher's output & the teacher & 0.92--1.01\\
-Steepening wave & teacher's output & the teacher & 1.01\\
-Steepening wave & \G{the equation} & \G{the fully solved step} & \N{0.047}\\
-2D flow & the coarse equation & 0.999 (the grid stays coarse) & 1.145\\
+Moving wave, height 1 & teacher's output & $E_\theta=S$ on seen inputs; \emph{anything} elsewhere & 0.14--1.53, fragile\\
+Same, mixed heights & teacher's output & $E_\theta=S$: the teacher & 0.92--1.01\\
+Steepening wave & teacher's output & $E_\theta=S$: the teacher & 1.01\\
+Steepening wave & \G{the equation} & \G{$B=0$: the fully solved step} & \N{0.047}\\
+2D flow & the coarse equation & 0.999 (it lacks $R$) & 1.145\\
 \bottomrule
 \end{tabular}}
 \takeaway{Copying leads to the teacher. Winning needs a training signal that contains the teacher's main mistake.}
@@ -478,20 +492,21 @@ One teacher-B run at length 10 diverged and stays in the median.}}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.47\textwidth}
 {\color{network}\textbf{One time step}}
-\begin{itemize}\setlength{\itemsep}{1.8mm}
-  \item The next state solves an equation whose coefficients depend on the next state itself.
-  \item One \emph{round} (Picard iteration): freeze the coefficients at the latest guess and solve the simpler problem.
-  \item Teacher: 1 round. Answer key: repeat until the change is below $10^{-13}$.
-  \item Same grid and equation, so the teacher's only mistake is stopping early.
+\begin{itemize}\setlength{\itemsep}{1.6mm}
+  \item At every grid point $i$ the next state $y$ solves\\[0.6mm]
+        {\small $y_i-x_i+a_i(y)(y_i-y_{i-1})+b_i(y)(y_i-y_{i+1})=0$,}\\[0.6mm]
+        with $a_i,b_i\ge 0.1$ depending on $y$. This is $A(y)\,y=x$.
+  \item One \emph{round} (Picard iteration): freeze $a_i,b_i$ at the latest guess and solve the linear system.
+  \item Teacher: 1 round. Answer key: repeat until the change is below $10^{-13}$. Same grid, same equation.
 \end{itemize}
 \end{column}
 \begin{column}{0.47\textwidth}
-{\color{network}\textbf{The box that contains the answer}}
-\begin{itemize}\setlength{\itemsep}{1.8mm}
-  \item Each value of the solution is a weighted average of the input and its two neighbours, so it stays between the input's
-        smallest and largest values.
-  \item Repeating the argument with tighter bounds shrinks the box.
-  \item ``Closer to the network'' is a linear test, so one corner of the box decides it.
+{\color{network}\textbf{Why the proof works}}
+\begin{itemize}\setlength{\itemsep}{1.6mm}
+  \item Rearranged, $y_i=\dfrac{x_i+a_i\,y_{i-1}+b_i\,y_{i+1}}{1+a_i+b_i}$ is a weighted average, so
+        $\min_j x_j\le y_i\le\max_j x_j$. Tighter bounds on $a_i,b_i$ shrink this box $Q$.
+  \item {\small $D(y)=\sum_i(s_i-m_i)(s_i+m_i-2y_i)$} is linear in each $y_i$, so its minimum over $Q$ is at a corner.
+        $D>0$ there proves the win.
   \item Second test set: 553 of 554 wins caught, no false alarms.
 \end{itemize}
 \end{column}
@@ -503,9 +518,11 @@ One teacher-B run at length 10 diverged and stays in the median.}}
 \begin{column}{0.47\textwidth}
 {\color{network}\textbf{The missing effect}}
 \begin{itemize}\setlength{\itemsep}{2mm}
-  \item The large swirls of the true flow also feel the \textbf{small swirls} a coarse grid cannot show.
-  \item The coarse equation leaves that effect out. Solving it perfectly in time gives 0.999.
-  \item Next step: estimate the missing effect from a few fine-grid runs and add it to the training equation.
+  \item The large swirls $\bar\omega$ of the true flow also feel the \textbf{small swirls} a coarse grid cannot show:
+        $\partial_t\bar\omega=F(\bar\omega)+R$, \ $R=\overline{F_{\text{fine}}(\omega)}-F(\bar\omega)$.
+  \item Our training mismatch contains only $F$ (Simpson's rule over one step $h$):
+        {\small $B(z;x)=z-x-\tfrac h6\{F(x)+4F(m)+F(z)\}$.}
+  \item Solving it perfectly gives 0.999. Next step: estimate $R$ from a few fine-grid runs.
 \end{itemize}
 \end{column}
 \begin{column}{0.47\textwidth}

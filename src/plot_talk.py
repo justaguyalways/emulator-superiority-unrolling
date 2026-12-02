@@ -122,7 +122,7 @@ def explicit_unit_and_varied(runs):
 
 def lock(runs):
     folders = explicit_unit_and_varied(runs)
-    fig, ax = plt.subplots(figsize=(2.9, 2.02), layout="constrained")
+    fig, ax = plt.subplots(figsize=(2.9, 1.78), layout="constrained")
     roll = pd.read_csv(folders["unit"][0] / "mode_rollout.csv")
     t = np.r_[0, roll.time_step]
     ax.axhline(1, color=INK, lw=2, ls=(0, (2, 2)), label="exact answer (no fading)")
@@ -134,15 +134,12 @@ def lock(runs):
         ax.fill_between(t, amps.min(0), amps.max(0), color=color, alpha=0.13, lw=0)
         ax.plot(t, np.median(amps, 0), color=color, ls=ls, label=label)
     handles, labels = ax.get_legend_handles_labels()
-    keep = [1, 3]  # teacher and the mixed-height network end together; label them in a legend
-    ax.legend([handles[i] for i in keep], ["teacher", "network, trained on mixed heights"], frameon=False,
-              loc="lower left", fontsize=8.5, handlelength=2.2, borderaxespad=0.2)
-    ax.text(3, 1.0013, "exact answer: no fading", fontsize=8.5, va="bottom", color=INK, fontweight="semibold")
-    ax.text(97, 0.9955, "network,\ntrained on height 1", fontsize=8.5, va="top", linespacing=1.05, ha="right", color=NETWORK,
-            fontweight="semibold")
-    ax.set(xlim=(0, 101), ylim=(0.975, 1.0048), xlabel="Forecast step", ylabel="Wave height")
+    ax.legend(handles[1:], ["teacher", "network, trained on height 1", "network, trained on mixed heights"],
+              frameon=False, loc="lower left", fontsize=8, handlelength=2.0, borderaxespad=0.15, labelspacing=0.25)
+    ax.text(3, 1.0015, "exact answer: no fading", fontsize=8.5, va="bottom", color=INK, fontweight="semibold")
+    ax.set(xlim=(0, 101), ylim=(0.9655, 1.0052), xlabel="Forecast step", ylabel="Wave height")
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.2f}"))
-    ax.set_yticks([0.98, 0.99, 1.00])
+    ax.set_yticks([0.97, 0.98, 0.99, 1.00])
     grid(ax)
     save(fig, "lock.pdf")
 
