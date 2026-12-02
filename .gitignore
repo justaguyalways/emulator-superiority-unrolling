@@ -12,3 +12,6 @@ reports/*.log
 reports/*.out
 reports/*.fls
 reports/*.fdb_latexmk
+reports/*.nav
+reports/*.snm
+reports/*.toc

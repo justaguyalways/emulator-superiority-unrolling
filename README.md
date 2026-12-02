@@ -4,7 +4,7 @@ CMU 10-749 "AI for Scientific Computing" (Fall 2026), course project.
 Abhinav Raghuvanshi (`araghuva`) and Poornash Anandan Sangeetha (`aanandan`).
 
 [Final report (PDF)](reports/final_report.pdf) · [LaTeX source](reports/final_report.tex) ·
-[midway report](reports/midway_report_story.pdf)
+[talk slides (PDF)](reports/final_talk.pdf) · [midway report](reports/midway_report_story.pdf)
 
 Reproduction and extension of Koehler & Thuerey, *Neural Emulator Superiority: When Machine Learning for PDEs
 Surpasses its Training Data* (NeurIPS 2025, arXiv:2510.23111).
@@ -45,6 +45,7 @@ a network; the archived data are included in the repository.
 | Table 5, 2D adaptation arms and secondary metrics | `python src/analyze_turbulence_joint.py` | `results/turbulence_joint/results.csv` |
 | Appendices A--B, discrete solves, certificate and residual-training protocols | See the certificate, joint-training and 2D commands above | `src/burgers_frozen_certificate.py`, `src/burgers_joint.py`, `src/turbulence_joint.py` and their result archives |
 | The PDF | `cd reports && latexmk -pdf final_report.tex` | `reports/figures/`, `reports/neurips_2026.sty` |
+| Talk slides (15 min, plain-language figures) | `python src/plot_talk.py`, then `cd reports && latexmk -pdf final_talk.tex` | `reports/talk_figures/` and the archives above |
 
 `results/burgers_cost_accuracy/` holds timings for two JAX versions on one Apple M1 CPU, because the ranking of the
 methods depends on the software: `timing_jax0.4.38.csv` is the pinned environment (Figure 2) and
