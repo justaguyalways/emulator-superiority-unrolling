@@ -63,7 +63,7 @@
   \end{tikzpicture}\vskip0.5mm}
 
 \title{When can a neural network beat the solver that trained it?}
-\subtitle{Copying, unrolling and correcting forecasts of physical systems}
+\subtitle{Tracing a surprising result to its cause, and making it reliable}
 \author{Abhinav Raghuvanshi \quad\textperiodcentered\quad Poornash Anandan Sangeetha}
 \institute{10-749 AI for Scientific Computing \textperiodcentered\ Carnegie Mellon University \textperiodcentered\ Fall 2026}
 \date{}
@@ -88,12 +88,10 @@
 \begin{frame}{A surprising claim: the student can beat its teacher}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.5\textwidth}
-\begin{itemize}\setlength{\itemsep}{1.8mm}
+\begin{itemize}\setlength{\itemsep}{3mm}
   \item Solvers forecast waves and flows step by step. Accurate ones are slow; fast ones make small mistakes.
-  \item Neural networks trained on a solver's output forecast much faster.
-  \item We would expect a network to be at best as good as the solver it learned from.
-  \item Koehler \& Thuerey (NeurIPS 2025): a network trained on a \T{cheap solver} can be
-        \N{more accurate than that solver}.
+  \item A neural network trained on a fast solver's output should be, at best, as good as that solver.
+  \item Koehler \& Thuerey (NeurIPS 2025): the network can be \N{more accurate than the solver} it learned from.
 \end{itemize}
 \end{column}
 \begin{column}{0.46\textwidth}
@@ -145,14 +143,14 @@
 % ================================================================== 4 roadmap
 \begin{frame}{Three problems, each with a different teacher mistake}
 \centering\vskip1mm
-\includegraphics[width=\textwidth]{talk_figures/problems.pdf}\par\vskip1mm
+\includegraphics[width=0.94\textwidth]{talk_figures/problems.pdf}\par\vskip1mm
 {\small\renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}L{0.31\textwidth}@{\hspace{0.035\textwidth}}L{0.31\textwidth}@{\hspace{0.035\textwidth}}L{0.31\textwidth}@{}}
-\T{Teacher's mistake:} the wave slowly fades, although it should not. &
+\T{Teacher's mistake:} the wave fades, though it should not (teacher A a little, B a lot). &
 \T{Teacher's mistake:} each step needs rounds of refinement; it stops after one. &
 \T{Teacher's mistake:} its grid is too coarse to show small swirls.\\[1.5mm]
 \textbf{Q1} Where does the win come from? &
-\textbf{Q2} Does copying win here?\newline\textbf{Q3} Can a better training signal? &
+\textbf{Q2} Does copying beat the teacher?\newline\textbf{Q3} Can a different training signal? &
 \textbf{Q4} Does that carry over to 2D?
 \end{tabular}}
 \end{frame}
@@ -165,8 +163,8 @@
 \begin{itemize}\setlength{\itemsep}{1.6mm}
   \item \textbf{Unrolled training:} the network forecasts several steps from its own outputs, each compared with the teacher.
   \item \textbf{We expected} this to pull the network back to its teacher.
-  \item \textbf{Teacher A} (fades little): score \N{0.36 \to\ 0.14}.
-  \item \textbf{Teacher B} (fades strongly): this network gets worse; another type improves.
+  \item \textbf{Teacher A} (fades a little): the win grows, \N{0.36 \to\ 0.14}.
+  \item \textbf{Teacher B} (fades a lot): no win for this network.
 \end{itemize}
 \end{column}
 \begin{column}{0.57\textwidth}
@@ -208,7 +206,7 @@
   \item \textbf{Test height 0.95 or 1.05:} score \N{0.23} \to\ \T{2.8} and \T{2.9}.
         A 4\x\ win becomes a 3\x\ loss.
   \item \textbf{Train on mixed heights:} the win mostly disappears (0.92--1.01).
-  \item \textbf{Force the network to scale with height,} as the physics does: 0.45 \to\ 1.00.
+  \item \textbf{Make the same network treat all heights alike,} as the true equation does: 0.45 \to\ 1.00.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -222,9 +220,8 @@
 \begin{column}{0.44\textwidth}
 \begin{itemize}\setlength{\itemsep}{1.6mm}
   \item \textbf{Steepening wave:} each step is solved by rounds of refinement. The \T{teacher stops after one round.}
-  \item Fronts form by themselves, so the network must handle new shapes.
-  \item Better copying moves the score to the teacher's level: \textbf{1.89 \to\ 1.59 \to\ 1.01}.
-  \item Only 1 of 12 networks beats the teacher.
+  \item Sharp fronts form on their own, so new shapes are unavoidable.
+  \item Better copying moves the score to the teacher's level: \textbf{1.89 \to\ 1.59 \to\ 1.01}. Only 1 of 12 networks wins.
 \end{itemize}
 \end{column}
 \begin{column}{0.53\textwidth}
@@ -245,8 +242,8 @@
   \fill[network!10] (0.197,2.4) -- (3.6,2.4) -- (3.6,-0.6) -- (1.509,-0.6) -- cycle;
   \fill[teacher!10] (-0.6,2.4) -- (0.197,2.4) -- (1.509,-0.6) -- (-0.6,-0.6) -- cycle;
   \draw[dashed, line width=1pt, muted] (0.197,2.4) -- (1.509,-0.6);
-  \draw[line width=1.4pt, ink, fill=white] (2.1,0.2) rectangle (3.45,1.5);
-  \node[align=center, font=\scriptsize] at (2.775,0.85) {all possible\\true answers};
+  \draw[line width=1.4pt, ink, fill=white] (1.95,0.2) rectangle (3.5,1.5);
+  \node[align=center, font=\scriptsize] at (2.725,0.85) {all possible\\true answers};
   \fill[teacher] (-0.1,0.9) circle (1.2mm) node[above=1mm, font=\small\bfseries]{teacher};
   \fill[network] (1.5,1.6) circle (1.2mm) node[above=1mm, font=\small\bfseries]{network};
   \node[network, font=\scriptsize\bfseries] at (2.6,2.15) {closer to the network};
@@ -313,7 +310,7 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 \end{frame}
 
 % ================================================================== 12 Q3 cost
-\begin{frame}{A fair cost check: compare at equal accuracy}
+\begin{frame}{At equal accuracy, a well-built solver is still faster}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.52\textwidth}
 \centering\vskip1mm
@@ -341,13 +338,12 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 \begin{itemize}\setlength{\itemsep}{1.6mm}
   \item Copying: all 12 networks lose (1.13--1.16).
   \item Training on the equation: \T{1.145}, still no win.
-  \item \G{Finer grid:} 0.12. Finer time steps: 0.999.
 \end{itemize}
 \end{column}
 \begin{column}{0.49\textwidth}
 \begin{itemize}\setlength{\itemsep}{1.6mm}
-  \item So the teacher's main mistake is its \textbf{coarse grid}.
-  \item Our training equation lives on the same grid, so it cannot see the small swirls either.
+  \item \G{A finer grid} gives 0.12; finer time steps give 0.999. The teacher's main mistake is its \textbf{coarse grid}.
+  \item Our training equation lives on that grid, so it cannot see the small swirls either.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -355,16 +351,17 @@ Beats the teacher on \textbf{96--99\%} of test forecasts.
 
 % ================================================================== 14 lesson
 \stage{6}
-\begin{frame}{Where would perfect training lead?}
-\vskip2mm
+\begin{frame}{One question explains every result}
+\vskip1.5mm
+{If training worked \emph{perfectly}, what would the network become?}\par\vskip1mm
 \centering
-{\small\renewcommand{\arraystretch}{1.3}
-\begin{tabular}{@{}L{0.25\textwidth}L{0.2\textwidth}L{0.33\textwidth}L{0.17\textwidth}@{}}
+{\small\renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}L{0.27\textwidth}L{0.2\textwidth}L{0.28\textwidth}L{0.18\textwidth}@{}}
 \toprule
 \textbf{Problem} & \textbf{Trained to match} & \textbf{Perfect training gives} & \textbf{What we saw}\\
 \midrule
 Moving wave, height 1 & teacher's output & the teacher on seen inputs; \emph{anything} elsewhere & 0.14--1.53, fragile\\
-Moving wave, mixed heights & teacher's output & the teacher & 0.92--1.01\\
+Same, mixed heights & teacher's output & the teacher & 0.92--1.01\\
 Steepening wave & teacher's output & the teacher & 1.01\\
 Steepening wave & \G{the equation} & \G{the fully solved step} & \N{0.047}\\
 2D flow & the coarse equation & 0.999 (the grid stays coarse) & 1.145\\
@@ -415,7 +412,7 @@ about the teacher's main mistake.\par}
 \textbf{It cannot help} when the mistake is in the equation itself, such as a coarse grid.
 \end{column}
 \end{columns}
-\vfill
+\vskip6mm
 {\Large\bfseries Thank you. Questions?}\par\vskip1.5mm
 {\footnotesize\muted{\texttt{github.com/justaguyalways/emulator-superiority-unrolling}}}\vskip6mm
 \end{frame}}
@@ -441,7 +438,7 @@ H4 The win also appears in 2D flow. & Not in our setting: all networks lose.\\
 \begin{frame}{Backup: all moving-wave results}
 \centering\vskip2mm
 {\small Score over 100 steps, middle of 3 runs. Teacher A fades little, teacher B fades strongly.}\par\vskip2.5mm
-{\small\renewcommand{\arraystretch}{1.3}
+{\small\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}lrrrrcrrrr@{}}
 \toprule
 & \multicolumn{4}{c}{Teacher A} && \multicolumn{4}{c}{Teacher B}\\
@@ -523,9 +520,8 @@ One teacher-B run at length 10 diverged and stays in the median.}}
 \end{frame}
 
 \begin{frame}{Backup: experimental details}
-\vskip1mm
-{\small\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}L{0.16\textwidth}L{0.26\textwidth}L{0.26\textwidth}L{0.26\textwidth}@{}}
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}L{0.14\textwidth}L{0.255\textwidth}L{0.255\textwidth}L{0.255\textwidth}@{}}
 \toprule
 & \textbf{Moving wave} & \textbf{Steepening wave} & \textbf{2D flow}\\
 \midrule

@@ -177,8 +177,8 @@ def amplitude():
         g = data[data.ic_train == kind].groupby("amplitude")["sup@100"].agg(["median", "min", "max"])
         ax.fill_between(g.index, g["min"], g["max"], color=color, alpha=0.13, lw=0)
         ax.plot(g.index, g["median"], color=color, ls=ls, marker=marker, ms=6)
-    for x, v, dx in ((1.0, 0.233, 0), (0.95, 2.806, -4), (1.05, 2.896, 4)):
-        ax.annotate(f"{v:.2g}" if v > 1 else f"{v:.2f}", (x, v), xytext=(dx, 9 if v > 1 else -16),
+    for x, v, dx, dy in ((1.0, 0.233, 16, -3), (0.95, 2.806, -4, 9), (1.05, 2.896, 4, 9)):
+        ax.annotate(f"{v:.2g}" if v > 1 else f"{v:.2f}", (x, v), xytext=(dx, dy),
                     textcoords="offset points", ha="center", color=NETWORK, fontsize=9, fontweight="semibold")
     ax.text(0.85, 22, "trained on height 1", color=NETWORK, fontsize=8.5, fontweight="semibold")
     ax.text(0.785, 0.15, "trained on mixed heights", color=MIXED, fontsize=8, fontweight="semibold")
@@ -234,7 +234,7 @@ def burgers_fix():
     ax.invert_yaxis()
     ax.axvline(1, color=INK, lw=1.1, ls=(0, (2, 2)))
     ax.set(xlim=(0, 1.2), xlabel="Score over 20 steps (lower is better)")
-    ax.xaxis.set_label_coords(0.42, -0.2)
+    ax.xaxis.set_label_coords(0.42, -0.24)
     grid(ax)
     ax.grid(axis="y", visible=False)
     save(fig, "burgers_fix.pdf")
