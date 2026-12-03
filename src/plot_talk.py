@@ -27,6 +27,8 @@ RESULTS = ROOT / "results"
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "talk_figures"
 TEACHER, NETWORK, GOOD, MIXED, PURPLE = "#d9661f", "#2563c9", "#178a5b", "#0f9aa8", "#7a4fc4"
 INK, GREY, LIGHT = "#1b2a41", "#6b7685", "#e6eaef"
+# Sizes in inches of the figures whose slides fix their height (slides 4 to 7).
+PROBLEMS_SIZE, UNROLL_SIZE, LOCK_SIZE, AMPLITUDE_SIZE = (5.3, 0.87), (3.15, 1.5), (2.9, 1.78), (2.9, 1.85)
 
 
 def setup_fonts():
@@ -64,7 +66,8 @@ def win_band(ax, x0, x1, label_x, label_y=0.5, text="network wins"):
 
 # ---------------------------------------------------------------- roadmap: the three test problems
 def problems():
-    fig, axes = plt.subplots(1, 3, figsize=(5.3, 1.12), layout="constrained")
+    fig, axes = plt.subplots(1, 3, figsize=PROBLEMS_SIZE, layout="constrained")
+    fig.patch.set_alpha(0)  # sits directly under the slide's title rule, so it must not cover it
     x = np.linspace(0, 2 * np.pi, 400)
     a = axes[0]
     a.plot(x, np.sin(x), color=INK, lw=2)
@@ -88,6 +91,7 @@ def problems():
     c.set_aspect("equal")
     for ax in axes:
         ax.set(xticks=[], yticks=[])
+        ax.patch.set_alpha(0)
         for side in ("left", "bottom"):
             ax.spines[side].set_visible(ax is c)
         if ax is c:
@@ -97,20 +101,19 @@ def problems():
 
 # ---------------------------------------------------------------- Q1: advection
 def unroll(runs):
-    fig, ax = plt.subplots(figsize=(3.15, 1.8), layout="constrained")
+    fig, ax = plt.subplots(figsize=UNROLL_SIZE, layout="constrained")
     fno = runs[(runs.arch == "FNO") & (runs["mode"] == "sup") & (runs.H == runs.N) & (runs.data == "unit")]
-    for teacher, color, marker, name, y in (("explicit", NETWORK, "o", "vs. teacher A", 0.115),
-                                           ("implicit", PURPLE, "s", "vs. teacher B", 2.05)):
+    for teacher, color, marker, name, y in (("explicit", NETWORK, "o", "vs. teacher A: explicit upwind", 0.56),
+                                           ("implicit", PURPLE, "s", "vs. teacher B: implicit upwind", 2.25)):
         g = fno[fno.teacher == teacher].groupby("N").R100.agg(["median", "min", "max"])
         ax.fill_between(g.index, g["min"], g["max"].clip(upper=3), color=color, alpha=0.13, lw=0)
         ax.plot(g.index, g["median"], color=color, marker=marker)
-        ax.annotate(name, (10, g["median"].iloc[-1]), xytext=(0, 8), textcoords="offset points", ha="right",
-                    color=color, fontsize=8.5, fontweight="semibold")
+        ax.text(10.9, y, name, ha="right", va="center", color=color, fontsize=8.5, fontweight="semibold")
     for n, v, dx, dy in ((1, 0.362, 0, 7), (5, 0.144, 10, -9)):
         ax.annotate(f"{v:.2f}", (n, v), xytext=(dx, dy), textcoords="offset points", ha="center",
                     color=NETWORK, fontsize=9, fontweight="semibold")
     win_band(ax, 0.9, 11, 0.95, 0.115)
-    ax.set(xscale="log", yscale="log", xlim=(0.85, 11.5), ylim=(0.09, 3),
+    ax.set(xscale="log", yscale="log", xlim=(0.85, 11.5), ylim=(0.09, 3.3),
            xlabel="Steps the network is trained to forecast", ylabel="Score")
     ax.set_xticks([1, 2, 5, 10], ["1", "2", "5", "10"])
     ax.set_yticks([0.1, 0.3, 1, 3], ["0.1", "0.3", "1", "3"])
@@ -126,24 +129,20 @@ def explicit_unit_and_varied(runs):
 
 def lock(runs):
     folders = explicit_unit_and_varied(runs)
-    fig, ax = plt.subplots(figsize=(2.9, 1.78), layout="constrained")
+    fig, ax = plt.subplots(figsize=LOCK_SIZE, layout="constrained")
     roll = pd.read_csv(folders["unit"][0] / "mode_rollout.csv")
     t = np.r_[0, roll.time_step]
-    ax.axhline(1, color=INK, lw=2, ls=(0, (2, 2)), label="exact answer (no fading)")
-    ax.plot(t, np.r_[1, roll.amp_solver], color=TEACHER, lw=2.6, label="teacher")
-    for key, color, ls, label in (("unit", NETWORK, "-", "network, trained on height 1"),
-                                  ("varied", MIXED, (0, (5, 2)), "network, trained on mixed heights")):
-        amps = np.stack([pd.read_csv(f / "mode_rollout.csv").amp_emulator for f in folders[key]])
-        amps = np.c_[np.ones(len(amps)), amps]
-        ax.fill_between(t, amps.min(0), amps.max(0), color=color, alpha=0.13, lw=0)
-        ax.plot(t, np.median(amps, 0), color=color, ls=ls, label=label)
-    handles, labels = ax.get_legend_handles_labels()
-    ax.legend(handles[1:], ["teacher", "network, trained on height 1", "network, trained on mixed heights"],
-              frameon=False, loc="lower left", fontsize=8, handlelength=2.0, borderaxespad=0.15, labelspacing=0.25)
-    ax.text(3, 1.0015, "exact answer: no fading", fontsize=8.5, va="bottom", color=INK, fontweight="semibold")
-    ax.set(xlim=(0, 101), ylim=(0.9655, 1.0052), xlabel="Forecast step", ylabel="Wave height")
+    ax.axhline(1, color=INK, lw=2, ls=(0, (2, 2)))
+    ax.plot(t, np.r_[1, roll.amp_solver], color=TEACHER, lw=2.6, label="teacher A: keeps fading")
+    amps = np.stack([pd.read_csv(f / "mode_rollout.csv").amp_emulator for f in folders["unit"]])
+    amps = np.c_[np.ones(len(amps)), amps]
+    ax.fill_between(t, amps.min(0), amps.max(0), color=NETWORK, alpha=0.13, lw=0)
+    ax.plot(t, np.median(amps, 0), color=NETWORK, label="network: levels off")
+    ax.legend(frameon=False, loc="lower left", fontsize=8.5, handlelength=2.0, borderaxespad=0.2, labelspacing=0.3)
+    ax.text(3, 1.0011, "exact wave: keeps its height", fontsize=8.5, va="bottom", color=INK, fontweight="semibold")
+    ax.set(xlim=(0, 101), ylim=(0.9795, 1.0042), xlabel="Forecast step", ylabel="Wave height")
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.2f}"))
-    ax.set_yticks([0.97, 0.98, 0.99, 1.00])
+    ax.set_yticks([0.98, 0.99, 1.00])
     grid(ax)
     save(fig, "lock.pdf")
 
@@ -170,7 +169,7 @@ def gain(runs):
 
 
 def amplitude():
-    fig, ax = plt.subplots(figsize=(2.9, 1.85), layout="constrained")
+    fig, ax = plt.subplots(figsize=AMPLITUDE_SIZE, layout="constrained")
     data = pd.read_csv(RESULTS / "eval_amplitude.csv")
     data = data[(data.arch == "FNO") & (data.gamma_1 == -0.9) & (data["mode"] == "sup") & (data.N == 1)
                 & (data.H == 1) & (data.amplitude.between(0.8, 1.2))]
@@ -184,7 +183,7 @@ def amplitude():
     ax.text(0.85, 22, "trained on height 1", color=NETWORK, fontsize=8.5, fontweight="semibold")
     ax.text(0.785, 0.15, "trained on mixed heights", color=MIXED, fontsize=8, fontweight="semibold")
     win_band(ax, 0.8, 1.2, 1.055, 0.45)
-    ax.set(yscale="log", xlim=(0.78, 1.12), ylim=(0.1, 40), xlabel="Height of the test wave",
+    ax.set(yscale="log", xlim=(0.78, 1.12), ylim=(0.1, 40), xlabel="Starting height of the test wave",
            ylabel="Score at step 100")
     ax.set_yticks([0.1, 1, 10], ["0.1", "1", "10"])
     ax.yaxis.set_minor_locator(NullLocator())
