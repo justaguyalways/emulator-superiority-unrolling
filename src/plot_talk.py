@@ -28,6 +28,8 @@ OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "talk_figures
 TEACHER, NETWORK, GOOD, MIXED, PURPLE = "#d9661f", "#2563c9", "#178a5b", "#0f9aa8", "#7a4fc4"
 INK, GREY, LIGHT = "#1b2a41", "#6b7685", "#e6eaef"
 # Sizes in inches of the figures whose slides fix their height (slides 4 to 7).
+# The two unrolling plots (slides 5 and 8) share this x-axis label, so the audience links them.
+UNROLL_LABEL = "Training unroll length (time steps)"
 PROBLEMS_SIZE, UNROLL_SIZE, LOCK_SIZE, AMPLITUDE_SIZE = (5.3, 0.87), (3.15, 1.5), (2.9, 1.78), (2.9, 1.85)
 
 
@@ -114,7 +116,7 @@ def unroll(runs):
                     color=NETWORK, fontsize=9, fontweight="semibold")
     win_band(ax, 0.9, 11, 0.95, 0.115)
     ax.set(xscale="log", yscale="log", xlim=(0.85, 11.5), ylim=(0.09, 3.3),
-           xlabel="Steps the network is trained to forecast", ylabel="Score")
+           xlabel=UNROLL_LABEL, ylabel="Score")
     ax.set_xticks([1, 2, 5, 10], ["1", "2", "5", "10"])
     ax.set_yticks([0.1, 0.3, 1, 3], ["0.1", "0.3", "1", "3"])
     ax.xaxis.set_minor_locator(NullLocator()), ax.yaxis.set_minor_locator(NullLocator())
@@ -204,8 +206,8 @@ def burgers_copy():
                 fontweight="semibold", color=NETWORK)
     ax.axhline(1, color=INK, lw=1.2, ls=(0, (2, 2)), zorder=4)
     ax.text(2.33, 1.03, "teacher", ha="left", va="bottom", fontsize=8.5, color=TEACHER, fontweight="semibold")
-    ax.set_xticks([0, 1, 2], ["1 step", "2 steps", "5 steps"])
-    ax.set(ylim=(0, 2.2), xlim=(-0.5, 2.95), xlabel="Steps the network is trained to forecast", ylabel="Score over 20 steps")
+    ax.set_xticks([0, 1, 2], ["1", "2", "5"])
+    ax.set(ylim=(0, 2.2), xlim=(-0.5, 2.95), xlabel=UNROLL_LABEL, ylabel="Score over 20 steps")
     grid(ax)
     ax.grid(axis="x", visible=False)
     save(fig, "burgers_copy.pdf")
