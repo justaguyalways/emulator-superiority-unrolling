@@ -38,7 +38,7 @@ A numerical solver advances a partial differential equation (PDE) in small time 
 Our proposal stated four hypotheses before any experiment: (H1) superiority shrinks as training is unrolled over more steps; (H2) placing the solver in the training loop shrinks it further; (H3) with more unrolling the learned step approaches the solver's; (H4) superiority also appears in 2D flow. Q2 and Q3 took shape after the midway report, once Q1 was answered.
 
 \paragraph{Contributions and findings.}
-(1) \emph{A controlled unrolling study} (137 runs) reproduces the published effect and shows, against H1 and H2, that neither unrolling nor the solver in the loop removes it. With an explicit teacher it deepens with unrolling; with an implicit one it depends on the network.
+(1) \emph{A controlled unrolling study} (137 runs) reproduces the effect. Unrolling deepens explicit-teacher superiority, against H1; implicit-teacher outcomes depend on the network. The solver in the loop weakens the effect, as H2 predicts, but does not remove it.
 (2) \emph{An explanation tested by intervention:} superiority comes from the network's response to states outside the training set. Changing only the test amplitude, the training amplitudes, or the scaling of a fixed network removes most of it.
 (3) \emph{A per-input certificate} for the Burgers step, with proof: wins can be recognized, but selecting them is worth little.
 (4) \emph{A reliable remedy:} joint training on the discrete equation reduces the Burgers error 21-fold, shown with matched ablations and costs at equal accuracy.
@@ -93,7 +93,7 @@ For a teacher trajectory starting at $x_0$, unrolled training over $N$ steps min
  \widehat x_0=x_0,\quad \widehat x_k=E_\theta(\widehat x_{k-1}),
  \label{eq:unroll}
 \end{equation}
-with gradients through all $N$ predictions; $N=1$ is the one-step training of~\cite{superiority}. In solver-in-the-loop training the target of step $k$ is $S(\widehat x_{k-1})$, the teacher applied to the network's own state, with or without gradients through $S$. As in~\cite{superiority} we use Adam, batch size 32 and 10,000 updates (Burgers: 100,000).
+with gradients through all $N$ predictions; $N=1$ is the one-step training of~\cite{superiority}. In solver-in-the-loop training the target of step $k$ is $S(\widehat x_{k-1})$, the teacher applied to the network's own state, with or without gradients through $S$. The 1D imitation runs use Adam, batch size 32 and 10,000 updates (Burgers: 100,000).
 
 \subsection{Diagnostics and controls for advection (Q1)}
 Both upwind teachers turn a sine wave into a shifted and slightly weaker one. The factor by which one step multiplies the amplitude is called the \emph{gain}: 0.99982 for the explicit teacher, 0.977 for the implicit one and 1 for the exact solution. We measure a network's gain at amplitudes absent from its training set and along its own forecast. Four controls then change one factor at a time. (i) \emph{Test amplitude:} the same networks are tested on rescaled waves. (ii) \emph{Training amplitude:} amplitudes are uniform on $[0.5,1.5]$ instead of fixed at 1. (iii) \emph{Same-weight scaling:} a trained network is evaluated as $E_{\rm sc}(x)=a\,E_\theta(x/a)$ with $a=\max_i|x_i|$. This keeps the weights and the first prediction on unit waves, but forces the scaling law of the linear equation. If $E_\theta=S$ on unit waves $v$, then $E_{\rm sc}(av)=aS(v)=S(av)$, so the error ratio must be 1 at every step. (iv) \emph{Shared trajectories:} every $N$ is trained on windows of the same five-step trajectories, which separates unrolling from the additional states seen in longer trajectories.
@@ -279,7 +279,7 @@ Joint & 1.1447 [1.1196, 1.1635] & 1.227 & 1.117\\
  \partial_t w=F(w)+\big[P F_{\rm fine}(\omega)-F(P\omega)\big].
  \label{eq:closure}
 \end{equation}
-The bracket, the effect of unresolved scales, is absent from the loss: even a perfect solution of the coarse equation in time would reach only 0.999, the time-refined control. The training equation \emph{contains} the teacher's error for Burgers flow, but not here.
+The unresolved-scale bracket is absent from the loss. Time refinement gives 0.999, an empirical control rather than a proved optimum of the residual loss (Appendix~\ref{app:flowprotocol}). The training equation \emph{contains} the teacher's main error for Burgers flow, but omits the unresolved-scale effect here.
 
 \paragraph{Pointwise scores can reward the wrong behavior.} Multiplying the teacher's output by 0.95 gives $R_{20}=0.988$ and wins on 31 of 32 flows, although it removes 10\% of the energy. On the 64 flows a zero field scores 0.885 over steps 21--100, after the chaotic flow has decorrelated. We therefore also checked energy (joint models: within 1\%) and velocity and full-field ratios (1.227, 1.117).
 
@@ -317,20 +317,20 @@ The repository \url{https://github.com/justaguyalways/emulator-superiority-unrol
 
 \section*{Summary of training signals and outcomes}
 \begin{table}[!htbp]
-\caption{Summary: error ratio that perfect training on each signal would give, and observed ratio.}
+\caption{Summary: idealized training targets and observed error ratios. The 2D time-refined score is an empirical numerical control, not a proved optimum of the residual loss.}
 \label{tab:summary}
 \centering
 \small
 \begin{tabular}{@{}llll@{}}
 \toprule
-Problem & Training signal & Ratio under perfect training & Observed ratio\\
+Problem & Training signal & Ideal target or control & Observed ratio\\
 \midrule
 Advection, amplitude 1 & teacher's output & undetermined off the training set & 0.14--1.53, fragile\\
 Advection, varied amplitudes & teacher's output & 1 & 0.92--1.01 (FNO)\\
 Burgers flow, $N=5$ & teacher's output & 1 & 1.015\\
 Burgers flow, joint & discrete equation & 0 (its solution is the reference) & 0.047\\
 2D flow & teacher's output & 1 & 1.13--1.16\\
-2D flow, joint & coarse equation & 0.999 (time-refined solver) & 1.145\\
+2D flow, joint & coarse equation & 0.999 (time-refined control) & 1.145\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -384,7 +384,7 @@ One loss differentiates through the first guess and all corrector features, incl
 
 \subsection{Two-dimensional coarse operator and corrector}
 \label{app:flowprotocol}
-The teacher takes ten ETDRK2 substeps per recorded step. Evaluation uses a $96^2$ ETDRK4 reference with twenty substeps, independently checked against a $128^2$, finer-time solve. The transfer test uses 32 fresh flows and the original one-step FNOs from dataset 1101; the preceding imitation study uses 64 test flows and two independent training datasets. These tests are not pooled.
+The teacher takes ten ETDRK2 substeps per recorded step. Evaluation uses a $96^2$ ETDRK4 reference with twenty substeps, independently checked against a $128^2$, finer-time solve. The transfer test uses 32 fresh flows and the original one-step FNOs from dataset 1101; the preceding imitation study uses 64 test flows and two independent training datasets. In that imitation study, one-step and four-step FNOs train on shared eight-step trajectories, with 12,000 Adam updates and batch size eight per model; two datasets and three initializations give twelve models. These tests are not pooled.
 \paragraph{2D: enforcing the coarse evolution equation.} On the periodic domain $[0,2\pi]^2$, let $P$ project onto mean-zero resolved Fourier modes ($|k_x|,|k_y|\le9$ on the $32^2$ grid). Recovering the incompressible velocity $\mathbf v(w)$ from vorticity $w$, the coarse right-hand side is
 \begin{equation}
  F(w)=P\big[-\mathbf v(w)\cdot\nabla w+0.01\Delta w-0.1w+f\big],
@@ -405,5 +405,55 @@ The 953-weight corrector uses periodic $3\times3$ convolutions, channels $4\to8\
 \subsection{Interpreting the coarse residual}
 This explains why a smaller equation residual need not imply a smaller fine-reference error. The pilot time-refined coarse endpoints still have collocation-residual RMS $0.00335$ (teacher: $0.00474$), so the loss also contains time-discretization mismatch. These controls support a spatial limitation of the chosen objective; they do not establish that every coarse-trained architecture or longer training budget must fail. The $48^2$ control's resolved-vorticity ratio is 0.123 on this separate test, far below the less-than-1\% changes from residual adaptation.
 
+
+\clearpage
+\section{Additional controls and extended forecasts}
+\label{app:secondary}
+These secondary results use the archived follow-up runs and retain the original training budgets and test sets. They supplement the primary comparisons without pooling the midway and follow-up cohorts.
+
+\paragraph{Complete ConvNet amplitude sweep.} Table~\ref{tab:convfull} includes all 36 follow-up configurations: two teachers, two amplitude distributions, three unroll lengths and three initializations. Varied amplitudes weaken the explicit-teacher advantage and bring the implicit-teacher medians close to 1. With varied explicit-teacher amplitudes, the $N=1$ advantage is present in all three seeds, while the $N=2,5$ ranges cross 1. The teachers use different CFL values, so their step counts also represent different elapsed physical times.
+
+\begin{table}[!htbp]
+\caption{Full follow-up ConvNet sweep: median $R_{100}$ [minimum, maximum] over three initializations. Training amplitudes are fixed at 1 or uniform on $[0.5,1.5]$; tests use unit-amplitude waves.}
+\label{tab:convfull}
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrll@{}}
+\toprule
+Teacher & $N$ & Fixed training amplitude & Varied training amplitudes\\
+\midrule
+Explicit & 1 & 0.454 [0.438, 0.573] & 0.639 [0.577, 0.769]\\
+Explicit & 2 & 0.385 [0.303, 0.419] & 0.830 [0.805, 1.080]\\
+Explicit & 5 & 0.280 [0.209, 0.404] & 0.927 [0.793, 1.157]\\
+Implicit & 1 & 1.006 [0.873, 1.068] & 1.006 [0.983, 1.020]\\
+Implicit & 2 & 0.679 [0.453, 0.961] & 1.002 [0.972, 1.003]\\
+Implicit & 5 & 0.677 [0.644, 0.808] & 1.003 [0.991, 1.009]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Scaling can amplify fitting errors.} For the implicit-teacher FNO trained on shared five-step trajectories, the same-weight scaling intervention gives $R_{100}\approx13{,}263$ for the $N=5$, seed-0 network, versus 2.421 before intervention. Its first prediction on unit-amplitude inputs is unchanged. Thus enforcing the equation's scaling law removes one source of unconstrained feedback but does not guarantee an accurate or stable forecast.
+
+\paragraph{Burgers beyond the primary window.} Table~\ref{tab:burgerslong} extends the same twelve U-Nets and 100 held-out waves from 20 to 100 steps, using normalized RMSE throughout. Five-step training approaches teacher accuracy over the primary window, but every recipe's median loses over the longer window. Solver-in-the-loop $N=2$ is worse than ordinary $N=2$ over 100 steps in every paired seed. These stability measurements are separate from the correction studies on fresh test sets.
+
+\begin{table}[!htbp]
+\caption{Burgers imitation: primary and extended error ratios, median [minimum, maximum] over three initializations.}
+\label{tab:burgerslong}
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Recipe & $R_{20}$ & $R_{100}$\\
+\midrule
+Unrolled, $N=1$ & 1.893 [1.190, 1.931] & 4.975 [4.496, 5.298]\\
+Unrolled, $N=2$ & 1.585 [0.911, 1.650] & 3.139 [1.138, 3.289]\\
+Unrolled, $N=5$ & 1.015 [1.011, 1.056] & 2.612 [1.291, 3.645]\\
+Solver in the loop, with gradient, $N=2$ & 1.553 [1.023, 1.609] & 3.362 [1.628, 3.431]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{2D physical diagnostics and remaining controls.} On the 64-flow imitation test, primary-window kinetic-energy biases across all twelve models range from $-1.00\%$ to $-0.15\%$ of the full fine reference. Median enstrophy biases are $+1.37\%$ for one-step and $+0.75\%$ for four-step training. Time-averaged energy spectra retain flow structure within the coarse Fourier band, while the unresolved fine-reference modes contain about 1.65\% of enstrophy and 0.108\% of kinetic energy. These checks do not establish accurate trajectories: persistence scores $R_{20}=4.036$ despite keeping mean energy within 0.95\% of the reference; a linear-flow control scores 5.356 and the zero field 3.991. Over 100 steps, the learned-model medians are 1.029 and 1.032 for one-step and four-step training, respectively, while later-window mean correlations fall to about 0.32. The near-unit long-window ratios therefore do not indicate recovery of accurate forecasts. The spectra, enstrophy and correlation records are retained with the 2D results; no inertial-range or high-Reynolds-number claim follows from this setting.
 
 \end{document}
