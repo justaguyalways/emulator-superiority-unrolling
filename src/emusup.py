@@ -35,8 +35,11 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(HERE)
-AUTHORS_EXP = os.path.join(PROJ, "repos", "emulator-superiority", "code", "experiments")
-RUNS_DIR = os.path.join(PROJ, "results", "runs")
+# Both locations can be overridden from the environment (added December 2026 so that a fresh clone can
+# point at an existing copy of the authors' repository and write its runs outside the checkout).
+AUTHORS_EXP = os.environ.get("EMUSUP_AUTHORS_EXP",
+                             os.path.join(PROJ, "repos", "emulator-superiority", "code", "experiments"))
+RUNS_DIR = os.environ.get("EMUSUP_RUNS_DIR", os.path.join(PROJ, "results", "runs"))
 sys.path.insert(0, AUTHORS_EXP)
 
 import jax  # noqa: E402
@@ -256,6 +259,15 @@ def train(model, windows, loss_cfg, ref_stepper, optimizer, batch_idx):
     return eqx.combine(params, static), losses
 
 
+def train_in_one_scan(model, windows, loss_cfg, ref_stepper, optimizer, batch_idx):
+    return eqx.filter_jit(train)(model, windows, loss_cfg, ref_stepper, optimizer, batch_idx)
+
+
+# The training routine called by run(). It is a module-level name so that another module can substitute a
+# routine with the same arithmetic (ampmix.py uses the same loop cut into checkpointed pieces).
+TRAIN_FN = train_in_one_scan
+
+
 def rollout_error(stepper, ic_set, ref_trj, metric):
     """Autoregressive rollout from ic_set, error against ref_trj (S, T, C, P) at every step."""
 
@@ -340,7 +352,7 @@ def run(cfg: Config, verbose: bool = True) -> dict:
     loss_cfg = build_loss_config(cfg)
     optimizer = build_optimizer(cfg)
     t1 = time.time()
-    trained, losses = eqx.filter_jit(train)(network, windows, loss_cfg, train_sim, optimizer, batch_idx)
+    trained, losses = TRAIN_FN(network, windows, loss_cfg, train_sim, optimizer, batch_idx)
     losses = jax.block_until_ready(losses)
     t_train = time.time() - t1
 

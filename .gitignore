@@ -7,3 +7,4 @@ results/logs/
 results/runs/*/trj.npz
 results/runs/*/model.eqx
 results/runs/*/loss.csv.gz
+ampmix_local.env
