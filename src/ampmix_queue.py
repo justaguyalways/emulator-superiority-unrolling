@@ -93,9 +93,10 @@ class Run:
 
 class Queue:
     def __init__(self, cells, *, workers, log_dir, is_complete, spawn, guard, max_run_mb=3000.0,
-                 read_memory=read_memory, rss=rss_mb, heartbeat=600.0, say=None):
+                 read_memory=read_memory, rss=rss_mb, heartbeat=600.0, say=None, is_trained=None):
         self.cells = list(cells)  # [(cell dict, name)] in running order
         self.workers, self.log_dir, self.is_complete, self.spawn = workers, log_dir, is_complete, spawn
+        self.is_trained = is_trained or (lambda name: False)
         self.guard, self.max_run_mb, self.read_memory, self.rss = guard, max_run_mb, read_memory, rss
         self.heartbeat, self._last_beat = heartbeat, 0.0
         self.running: list[Run] = []
@@ -118,13 +119,17 @@ class Queue:
         return [(c, n) for c, n in self.cells if n not in busy and n not in self.failed and not self.is_complete(n)]
 
     def next_cell(self):
-        """Keep one U-Net run going next to the cheaper advection runs; otherwise first in order."""
+        """Keep one U-Net run going next to the cheaper advection runs. Among the advection runs, those that
+        are already trained and only need their amplitude sweep (a minute each) go first."""
         todo = self.pending()
         if not todo:
             return None
-        unet_running = any(r.cell["arch"] == "UNet" for r in self.running)
-        prefer = [x for x in todo if (x[0]["arch"] == "UNet") != unet_running]
-        return (prefer or todo)[0]
+        unet = [x for x in todo if x[0]["arch"] == "UNet"]
+        rest = [x for x in todo if x[0]["arch"] != "UNet"]
+        if unet and not any(r.cell["arch"] == "UNet" for r in self.running):
+            return unet[0]
+        quick = [x for x in rest if self.is_trained(x[1])]
+        return (quick or rest or unet)[0]
 
     # -- one check -----------------------------------------------------------------------------------
     def tick(self) -> bool:
@@ -297,8 +302,12 @@ def main():
         return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 cwd=os.path.dirname(HERE))
 
+    def is_trained(name: str) -> bool:
+        return os.path.exists(os.path.join(runs_dir, name, "summary.json"))
+
     queue = Queue(list_cells(python, args.seeds), workers=args.workers, log_dir=log_dir, is_complete=is_complete,
-                  spawn=spawn, guard=Guard(args.workers, calm=args.calm), max_run_mb=args.max_run_mb)
+                  spawn=spawn, guard=Guard(args.workers, calm=args.calm), max_run_mb=args.max_run_mb,
+                  is_trained=is_trained)
 
     def on_signal(signum, frame):
         queue.stop_requested = True

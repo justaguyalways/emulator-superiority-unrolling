@@ -123,6 +123,23 @@ class TestQueue(unittest.TestCase):
         queue.tick(), queue.tick()
         self.assertEqual(w.started, ["UNet_N1_s0", "FNO_N1_s0"])
 
+    def test_already_trained_advection_runs_go_before_untrained_ones(self):
+        w = World(self)
+        queue = w.queue(workers=2, calm=1, n_seeds=2)
+        queue.is_trained = lambda name: name in ("Conv_N2_s0", "FNO_N1_s1")
+        queue.tick(), queue.tick()
+        self.assertEqual(w.started, ["UNet_N1_s0", "Conv_N2_s0"])  # the U-Net lane is not displaced
+        queue.running[1].proc.kill()
+        queue.running[1].proc.wait()
+        w.complete.add("Conv_N2_s0")
+        queue.tick(), queue.tick()
+        self.assertEqual(w.started[2], "FNO_N1_s1")
+        queue.running[1].proc.kill()
+        queue.running[1].proc.wait()
+        w.complete.add("FNO_N1_s1")
+        queue.tick(), queue.tick()
+        self.assertEqual(w.started[3], "FNO_N1_s0")  # then the listed order
+
     def test_single_worker_follows_the_listed_order_after_the_first_unet(self):
         w = World(self, seconds=0.05)
         queue = w.queue(workers=1, calm=1)
