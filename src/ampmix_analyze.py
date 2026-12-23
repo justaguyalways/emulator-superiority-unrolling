@@ -257,9 +257,8 @@ def figure_unrolling(per_run: pd.DataFrame):
         seeds_text = (f"{n_seeds.min()} seed{'s' if n_seeds.min() > 1 else ''}" if n_seeds.min() == n_seeds.max()
                       else f"{n_seeds.min()} to {n_seeds.max()} seeds")
         ax.set_title(f"{SETTING_TITLES[setting]}\n{seeds_text}", fontsize=9, color=INK, loc="left")
-    axes[0][0].set_ylabel("Network error ÷ teacher error\n(average over test amplitudes)", fontsize=8.5, color=INK_2)
-    axes[0][0].annotate("same as teacher", xy=(2.45, 1.0), xytext=(0, 3), textcoords="offset points", ha="right",
-                        va="bottom", fontsize=7.5, color=INK_2)
+    axes[0][0].set_ylabel("Network error ÷ teacher error\n(average over test amplitudes; 1 = same as teacher)",
+                          fontsize=8.5, color=INK_2)
     handles = [Line2D([], [], color=SERIES[a], lw=2, marker="o", ms=7, mec="white", mew=1.4, label=ARCH_NAMES[a])
                for a in SERIES if (per_run.arch == a).any()]
     handles.append(Line2D([], [], color=INK_2, lw=0, marker="o", ms=4, alpha=0.45, label="one seed"))
