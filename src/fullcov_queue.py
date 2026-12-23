@@ -67,6 +67,16 @@ def parse_cores(spec: str):
     return lambda cell: table.get((cell["setting"], cell["N"]), 1)
 
 
+def parse_first(spec: str):
+    """'explicit_cfl0.9:1:0,implicit_cfl3.0:1:0' -> {(setting, N, seed)}: runs to start before all others
+    (short runs used as an early check of the whole set-up)."""
+    cells = set()
+    for item in filter(None, (x.strip() for x in spec.split(","))):
+        setting, steps, seed = item.rsplit(":", 2)
+        cells.add((setting, int(steps), int(seed)))
+    return cells
+
+
 def _pgrep(pattern: str) -> bool:
     return subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0
 
@@ -88,6 +98,8 @@ def main():
                     help="Linux: pin every run to cores of its own (one core, or as given by --cores)")
     ap.add_argument("--cores", default="",
                     help="with --pin: runs that get several cores, e.g. 'burgers:5=3,burgers:2=2'")
+    ap.add_argument("--first", default="",
+                    help="runs to start before all others, e.g. 'explicit_cfl0.9:1:0,implicit_cfl3.0:1:0'")
     ap.add_argument("--keep-awake", action="store_true",
                     help="while the queue runs and the laptop is on mains power, do not let it idle-sleep")
     args = ap.parse_args()
@@ -118,11 +130,17 @@ def main():
         return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 cwd=os.path.dirname(HERE))
 
+    first = parse_first(args.first)
+
+    def estimate(cell: dict) -> float:
+        early = (cell["setting"], cell["N"], cell["seed"]) in first
+        return 1e9 if early else estimated_minutes(cell)
+
     queue = Queue(list_cells(python, args.seeds, args.archs), workers=args.workers, log_dir=log_dir,
                   is_complete=is_complete, spawn=spawn, guard=Guard(args.workers, calm=args.calm),
                   max_run_mb=args.max_run_mb, is_trained=is_trained, order=args.order,
                   cores_per_run=parse_cores(args.cores) if args.pin else 0,
-                  core_ids=sorted(os.sched_getaffinity(0)) if args.pin else None, estimate=estimated_minutes)
+                  core_ids=sorted(os.sched_getaffinity(0)) if args.pin else None, estimate=estimate)
 
     def on_signal(signum, frame):
         queue.stop_requested = True

@@ -159,6 +159,11 @@ class TestCloudOptions(unittest.TestCase):
         self.assertEqual(cores({"setting": "explicit_cfl0.9", "N": 5, "arch": "Dil"}), 1)
         self.assertEqual(fq.parse_cores("")({"setting": "burgers", "N": 5}), 1)
 
+    def test_runs_to_start_first(self):
+        self.assertEqual(fq.parse_first("explicit_cfl0.9:1:0, implicit_cfl3.0:1:0"),
+                         {("explicit_cfl0.9", 1, 0), ("implicit_cfl3.0", 1, 0)})
+        self.assertEqual(fq.parse_first(""), set())
+
     def test_burgers_runs_are_ordered_before_advection_runs_and_longer_before_shorter(self):
         order = sorted(({"arch": "Dil", "setting": s, "N": N} for s in ("explicit_cfl0.9", "burgers") for N in (1, 2, 5)),
                        key=fq.estimated_minutes, reverse=True)
