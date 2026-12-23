@@ -38,6 +38,7 @@ SETTING_TITLES = {"explicit_cfl0.9": "Advection, explicit teacher", "implicit_cf
                   "burgers": "Burgers, one-iteration teacher"}
 ARCH_NAMES = {"FNO": "FNO", "Conv": "ConvNet", "UNet": "U-Net"}
 POINT_STEPS = (1, 2, 3, 5, 10, 20, 50, 100)
+CLEAR_WIN = 0.95  # a seed "clearly wins" if its average ratio is below this (at least 5% better than the teacher)
 SUM_STEPS = (10, 20, 50, 100)
 
 
@@ -101,6 +102,7 @@ def per_cell_table(per_amp: pd.DataFrame, per_run: pd.DataFrame) -> pd.DataFrame
             # one score per seed, then across seeds
             "seed_geometric_median": float(np.median(geo)), "seed_geometric_min": float(geo.min()),
             "seed_geometric_max": float(geo.max()), "seeds_won_geometric": int(np.sum(geo < 1)),
+            "seeds_clearly_won_geometric": int(np.sum(geo < CLEAR_WIN)),
             "seed_plain_median": float(np.median(plain)), "seed_plain_min": float(plain.min()),
             "seed_plain_max": float(plain.max()), "seeds_won_plain": int(np.sum(plain < 1)),
             "at_amplitude_1_median": float(np.median(runs.at_amplitude_1)),
@@ -152,17 +154,19 @@ def results_markdown(per_cell: pd.DataFrame, per_run: pd.DataFrame, missing, see
         if cells.empty:
             continue
         lines += [f"## {title}", "", f"Headline ratio: {headline_text(setting)}.", "",
-                  "| Network | N | Seeds | Plain average | Geometric average | Amplitude cells won | "
-                  "Seeds won (geometric) | Per-seed geometric average: median [min, max] |",
-                  "|---|---|---|---|---|---|---|---|"]
+                  "| Network | N | Seeds | Plain average | Geometric average | Amplitude cells below 1 | "
+                  "Seeds below 1 | Seeds below 0.95 | Per-seed geometric average: median [min, max] |",
+                  "|---|---|---|---|---|---|---|---|---|"]
         for _, c in cells.iterrows():
             lines.append(f"| {ARCH_NAMES[c.arch]} | {c.N} | {c.seeds} | {c.pooled_plain_average:.3f} | "
                          f"{c.pooled_geometric_average:.3f} | {c.cells_won} of {c.cells} | "
-                         f"{c.seeds_won_geometric} of {c.seeds} | {c.seed_geometric_median:.3f} "
+                         f"{c.seeds_won_geometric} of {c.seeds} | {c.seeds_clearly_won_geometric} of {c.seeds} | "
+                         f"{c.seed_geometric_median:.3f} "
                          f"[{c.seed_geometric_min:.3f}, {c.seed_geometric_max:.3f}] |")
         lines.append("")
-    lines += ["Plain and geometric averages pool every seed and test amplitude. A seed \"wins\" if its own "
-              "geometric average over the eight amplitudes is below 1.", ""]
+    lines += ["Plain and geometric averages pool every seed and test amplitude. \"Seeds below 1\" counts seeds "
+              "whose own geometric average over the eight amplitudes is below 1 by any margin; \"below 0.95\" "
+              "counts seeds that are at least 5% better than the teacher.", ""]
     if missing:
         lines += [f"Not finished yet: {len(missing)} runs.", ""]
     return "\n".join(lines)
@@ -250,7 +254,8 @@ def figure_unrolling(per_run: pd.DataFrame):
         ax.set_xlim(-0.5, 2.5)
         ax.set_xlabel("Unrolled training steps", fontsize=8.5, color=INK_2)
         n_seeds = d.groupby(["arch", "N"]).seed.nunique()
-        seeds_text = f"{n_seeds.min()} seeds" if n_seeds.min() == n_seeds.max() else f"{n_seeds.min()} to {n_seeds.max()} seeds"
+        seeds_text = (f"{n_seeds.min()} seed{'s' if n_seeds.min() > 1 else ''}" if n_seeds.min() == n_seeds.max()
+                      else f"{n_seeds.min()} to {n_seeds.max()} seeds")
         ax.set_title(f"{SETTING_TITLES[setting]}\n{seeds_text}", fontsize=9, color=INK, loc="left")
     axes[0][0].set_ylabel("Network error ÷ teacher error\n(average over test amplitudes)", fontsize=8.5, color=INK_2)
     axes[0][0].annotate("same as teacher", xy=(2.45, 1.0), xytext=(0, 3), textcoords="offset points", ha="right",
@@ -259,10 +264,10 @@ def figure_unrolling(per_run: pd.DataFrame):
                for a in SERIES if (per_run.arch == a).any()]
     handles.append(Line2D([], [], color=INK_2, lw=0, marker="o", ms=4, alpha=0.45, label="one seed"))
     fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=8.5,
-               bbox_to_anchor=(0.5, -0.07), labelcolor=INK)
+               bbox_to_anchor=(0.5, 0.0), labelcolor=INK)
     fig.suptitle("Ratio after amplitude mixing, by number of unrolled training steps",
-                 fontsize=10, color=INK, x=0.01, ha="left", y=1.04)
-    fig.tight_layout()
+                 fontsize=10, color=INK, x=0.01, ha="left", y=0.995)
+    fig.tight_layout(rect=(0, 0.07, 1, 0.95))
     _save(fig, "fig_ampmix_unrolling")
     plt.close(fig)
 
@@ -284,8 +289,8 @@ def figure_by_amplitude(per_amp: pd.DataFrame):
                 continue
             g = dn.groupby("amplitude")[col]
             ax.fill_between(g.min().index, g.min().values, g.max().values, color=color, alpha=0.12, lw=0, zorder=2)
-            ax.plot(g.median().index, g.median().values, color=color, lw=2, marker="o", ms=5.5, mec="white",
-                    mew=1.2, zorder=3, solid_capstyle="round")
+            ax.plot(g.median().index, g.median().values, color=color, lw=2, marker="o", ms=4.5, mec="white",
+                    mew=0.7, zorder=3, solid_capstyle="round")
         _ratio_ticks(ax, *_limits(d[col]))
         ax.set_xlim(0.42, 1.58)
         ax.set_xticks([0.5, 0.75, 1.0, 1.25, 1.5], ["0.5", "0.75", "1", "1.25", "1.5"])
@@ -295,10 +300,10 @@ def figure_by_amplitude(per_amp: pd.DataFrame):
     handles = [Line2D([], [], color=c, lw=2, marker="o", ms=5.5, mec="white", mew=1.2,
                       label=f"{N} unrolled step{'s' if N > 1 else ''}") for N, c in UNROLL_RAMP.items()]
     fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=8.5,
-               bbox_to_anchor=(0.5, -0.09), labelcolor=INK)
+               bbox_to_anchor=(0.5, 0.0), labelcolor=INK)
     fig.suptitle("Ratio at each test amplitude (line: median over seeds; band: all seeds)", fontsize=10,
-                 color=INK, x=0.01, ha="left", y=1.05)
-    fig.tight_layout()
+                 color=INK, x=0.01, ha="left", y=0.995)
+    fig.tight_layout(rect=(0, 0.08, 1, 0.94))
     _save(fig, "fig_ampmix_by_amplitude")
     plt.close(fig)
 
@@ -328,8 +333,9 @@ def figure_burgers_steps(steps: pd.DataFrame, horizon: int = 20):
     ax.set_xlabel("Rollout step", fontsize=8.5, color=INK_2)
     ax.set_ylabel("Network error ÷ teacher error\n(average over test amplitudes)", fontsize=8.5, color=INK_2)
     n = per_seed.groupby("N").seed.nunique()
-    ax.set_title(f"Burgers U-Net: ratio at each rollout step ({n.min()}"
-                 f"{'' if n.min() == n.max() else ' to ' + str(n.max())} seeds; line: median, band: all seeds)",
+    seeds_text = (f"{n.min()} seed{'s' if n.min() > 1 else ''}" if n.min() == n.max()
+                  else f"{n.min()} to {n.max()} seeds")
+    ax.set_title(f"Burgers U-Net: ratio at each rollout step\n{seeds_text}; line: median, band: all seeds",
                  fontsize=9, color=INK, loc="left")
     handles = [Line2D([], [], color=c, lw=2, label=f"{N} unrolled step{'s' if N > 1 else ''}")
                for N, c in UNROLL_RAMP.items() if (per_seed.N == N).any()]
