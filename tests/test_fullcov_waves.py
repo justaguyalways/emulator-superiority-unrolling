@@ -130,6 +130,21 @@ class TestConfigurations(unittest.TestCase):
         if os.path.isdir(folder):
             self.assertTrue(any('"network": "Dil;2;32;2;relu"' in name for name in os.listdir(folder)))
 
+    def test_longer_trained_run_differs_only_in_its_training_length(self):
+        base = fullcov.make_cfg("Dil", "explicit_cfl0.9", 1, 0)
+        long = fullcov.make_cfg("Dil", "explicit_cfl0.9", 1, 0, updates=10)
+        a, b = base.to_json(), long.to_json()
+        self.assertEqual({k for k in a if a[k] != b[k]}, {"num_training_steps", "warmup_steps", "tag"})
+        self.assertEqual((long.num_training_steps, long.warmup_steps), (100_000, 10_000))
+        self.assertNotEqual(base.name(), long.name())
+        self.assertEqual(fullcov.make_cfg("Dil", "explicit_cfl0.9", 1, 0, updates=1).name(), base.name())
+        extra = fullcov.parse_extra("Dil:explicit_cfl0.9:1:0:10")
+        self.assertEqual(extra, [{"arch": "Dil", "setting": "explicit_cfl0.9", "N": 1, "seed": 0, "updates": 10}])
+        cells = fullcov.all_cells(range(3), extra=extra)
+        self.assertEqual(len(cells), 28)
+        self.assertEqual(fullcov.make_cfg(**cells[-1]).name(), long.name())
+        self.assertEqual(len(fullcov.all_cells(range(3))), 27)  # the standard grid is unchanged
+
     def test_names_are_unique_and_do_not_collide_with_the_other_study(self):
         cells = fullcov.all_cells(range(10), tuple(fullcov.ARCHS))
         names = [fullcov.make_cfg(**c).name() for c in cells]

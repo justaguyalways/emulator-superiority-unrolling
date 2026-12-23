@@ -147,7 +147,14 @@ apebench.components.ic_dict["fullcov"] = full_coverage_gen
 # ----------------------------------------------------------------------------------------------------
 # Configurations
 # ----------------------------------------------------------------------------------------------------
-def make_cfg(arch: str, setting: str, N: int, seed: int) -> Config:
+def make_cfg(arch: str, setting: str, N: int, seed: int, updates: int = 1) -> Config:
+    """`updates` > 1 gives the same run with that many times the training updates (the learning-rate schedule
+    is stretched by the same factor): a check of whether a longer-trained, more faithful copy of the teacher
+    behaves differently. Such runs are not part of the standard grid."""
+    if updates != 1:
+        base = make_cfg(arch, setting, N, seed)
+        return dataclasses.replace(base, num_training_steps=base.num_training_steps * updates,
+                                   warmup_steps=base.warmup_steps * updates, tag="fullcov_long")
     if arch not in ARCHS or setting not in SETTINGS:
         raise ValueError(f"unknown cell: {arch} {setting}")
     s = ampmix.seed_tuple(seed)
@@ -167,10 +174,21 @@ def make_cfg(arch: str, setting: str, N: int, seed: int) -> Config:
                   temporal_horizon_test=ADVECTION_HORIZON, tag="fullcov", **seeds)
 
 
-def all_cells(seeds, archs=DEFAULT_ARCHS):
-    """Running order: seed by seed; within a seed the advection settings first (cheaper), then Burgers."""
+def all_cells(seeds, archs=DEFAULT_ARCHS, extra=()):
+    """Running order: seed by seed; within a seed the advection settings first (cheaper), then Burgers.
+    `extra` cells (see parse_extra) are appended."""
     return [{"arch": arch, "setting": setting, "N": N, "seed": seed}
-            for seed in seeds for arch in archs for setting in SETTINGS for N in UNROLL_STEPS]
+            for seed in seeds for arch in archs for setting in SETTINGS for N in UNROLL_STEPS] + list(extra)
+
+
+def parse_extra(spec: str):
+    """'Dil:explicit_cfl0.9:1:0:10' -> [{arch, setting, N, seed, updates}]: additional runs with `updates`
+    times the training updates."""
+    cells = []
+    for item in filter(None, (x.strip() for x in spec.split(","))):
+        arch, setting, steps, seed, updates = item.split(":")
+        cells.append({"arch": arch, "setting": setting, "N": int(steps), "seed": int(seed), "updates": int(updates)})
+    return cells
 
 
 def kmax_of(cfg: Config) -> int:
@@ -454,12 +472,14 @@ def main():
     p_list = sub.add_parser("list")
     p_list.add_argument("--seeds", type=int, default=3)
     p_list.add_argument("--archs", nargs="+", default=list(DEFAULT_ARCHS), choices=sorted(ARCHS))
+    p_list.add_argument("--extra", default="", help="additional longer-trained runs, e.g. Dil:explicit_cfl0.9:1:0:10")
     for name in ("run", "bench"):
         p = sub.add_parser(name)
         p.add_argument("--arch", required=True, choices=sorted(ARCHS))
         p.add_argument("--setting", required=True, choices=SETTINGS)
         p.add_argument("--N", type=int, required=True, choices=UNROLL_STEPS)
         p.add_argument("--seed", type=int, default=0)
+        p.add_argument("--updates", type=int, default=1, help="times the standard number of training updates")
         if name == "bench":
             p.add_argument("--steps", type=int, default=30)
     p_cov = sub.add_parser("coverage")
@@ -467,7 +487,7 @@ def main():
     p_cov.add_argument("--out", default="")
     args = ap.parse_args()
     if args.cmd == "list":
-        cells = all_cells(range(args.seeds), tuple(args.archs))
+        cells = all_cells(range(args.seeds), tuple(args.archs), parse_extra(args.extra))
         for c in cells:
             cfg = make_cfg(**c)
             print(("done  " if is_complete(cfg) else "todo  ") + json.dumps(c) + "  " + cfg.name())
@@ -482,13 +502,13 @@ def main():
             os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
             report.to_csv(args.out, index=False)
     elif args.cmd == "bench":
-        cfg = make_cfg(args.arch, args.setting, args.N, args.seed)
+        cfg = make_cfg(args.arch, args.setting, args.N, args.seed, args.updates)
         r = bench(cfg, args.steps)
         print(f"{args.arch} {args.setting} N={args.N}: {r['parameters']} parameters, {r['windows']} windows, compile "
               f"{r['compile_s']:.1f}s, {r['ms_per_update']:.1f} ms/update -> {r['minutes_per_run']:.0f} min per run, "
               f"peak memory {r['peak_memory_mb']:.0f} MB", flush=True)
     else:
-        cfg = make_cfg(args.arch, args.setting, args.N, args.seed)
+        cfg = make_cfg(args.arch, args.setting, args.N, args.seed, args.updates)
         try:
             run_cell(cfg)
         except ampmix.TrainingDiverged as e:

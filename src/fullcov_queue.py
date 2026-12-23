@@ -39,22 +39,26 @@ def parse_cells(listing: str):
     return cells
 
 
-def list_cells(python: str, seeds: int, archs):
-    out = subprocess.run([python, os.path.join(HERE, "fullcov.py"), "list", "--seeds", str(seeds), "--archs", *archs],
-                         capture_output=True, text=True, check=True).stdout
-    return parse_cells(out)
+def list_cells(python: str, seeds: int, archs, extra: str = ""):
+    cmd = [python, os.path.join(HERE, "fullcov.py"), "list", "--seeds", str(seeds), "--archs", *archs]
+    if extra:
+        cmd += ["--extra", extra]
+    return parse_cells(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)
 
 
 def run_command(python: str, cell: dict):
-    return [python, os.path.join(HERE, "fullcov.py"), "run", "--arch", cell["arch"], "--setting", cell["setting"],
-            "--N", str(cell["N"]), "--seed", str(cell["seed"])]
+    cmd = [python, os.path.join(HERE, "fullcov.py"), "run", "--arch", cell["arch"], "--setting", cell["setting"],
+           "--N", str(cell["N"]), "--seed", str(cell["seed"])]
+    if cell.get("updates", 1) != 1:  # a longer-trained extra run
+        cmd += ["--updates", str(cell["updates"])]
+    return cmd
 
 
 def estimated_minutes(cell: dict) -> float:
     """Rough length of a run on one core, used only to order runs (longest first). The Burgers runs have ten
     times the updates of the advection runs."""
     per_step = {"Dil": 30.0, "Conv": 25.0, "FNO": 2.0, "UNet": 12.0}.get(cell["arch"], 30.0)
-    return per_step * cell["N"] * (10.0 if cell["setting"] == "burgers" else 1.0)
+    return per_step * cell["N"] * (10.0 if cell["setting"] == "burgers" else 1.0) * cell.get("updates", 1)
 
 
 def parse_cores(spec: str):
@@ -98,6 +102,8 @@ def main():
                     help="Linux: pin every run to cores of its own (one core, or as given by --cores)")
     ap.add_argument("--cores", default="",
                     help="with --pin: runs that get several cores, e.g. 'burgers:5=3,burgers:2=2'")
+    ap.add_argument("--extra", default="",
+                    help="additional longer-trained runs, e.g. 'Dil:explicit_cfl0.9:1:0:10' (10 times the updates)")
     ap.add_argument("--first", default="",
                     help="runs to start before all others, e.g. 'explicit_cfl0.9:1:0,implicit_cfl3.0:1:0'")
     ap.add_argument("--keep-awake", action="store_true",
@@ -136,7 +142,7 @@ def main():
         early = (cell["setting"], cell["N"], cell["seed"]) in first
         return 1e9 if early else estimated_minutes(cell)
 
-    queue = Queue(list_cells(python, args.seeds, args.archs), workers=args.workers, log_dir=log_dir,
+    queue = Queue(list_cells(python, args.seeds, args.archs, args.extra), workers=args.workers, log_dir=log_dir,
                   is_complete=is_complete, spawn=spawn, guard=Guard(args.workers, calm=args.calm),
                   max_run_mb=args.max_run_mb, is_trained=is_trained, order=args.order,
                   cores_per_run=parse_cores(args.cores) if args.pin else 0,

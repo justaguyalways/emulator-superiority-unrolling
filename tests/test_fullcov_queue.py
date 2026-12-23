@@ -159,6 +159,17 @@ class TestCloudOptions(unittest.TestCase):
         self.assertEqual(cores({"setting": "explicit_cfl0.9", "N": 5, "arch": "Dil"}), 1)
         self.assertEqual(fq.parse_cores("")({"setting": "burgers", "N": 5}), 1)
 
+    def test_longer_trained_extra_runs(self):
+        cell = {"arch": "Dil", "setting": "explicit_cfl0.9", "N": 1, "seed": 0, "updates": 10}
+        cmd = fq.run_command("/py", cell)
+        self.assertEqual(cmd[-2:], ["--updates", "10"])
+        self.assertNotIn("--updates", fq.run_command("/py", {"arch": "Dil", "setting": "burgers", "N": 5, "seed": 3}))
+        base = dict(cell)
+        base.pop("updates")
+        self.assertEqual(fq.estimated_minutes(cell), 10 * fq.estimated_minutes(base))
+        line = 'todo  {"arch": "Dil", "setting": "explicit_cfl0.9", "N": 1, "seed": 0, "updates": 10}  some_run_name'
+        self.assertEqual(fq.parse_cells(line), [(cell, "some_run_name")])
+
     def test_runs_to_start_first(self):
         self.assertEqual(fq.parse_first("explicit_cfl0.9:1:0, implicit_cfl3.0:1:0"),
                          {("explicit_cfl0.9", 1, 0), ("implicit_cfl3.0", 1, 0)})
