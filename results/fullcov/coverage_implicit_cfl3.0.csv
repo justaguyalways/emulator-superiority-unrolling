@@ -1,0 +1,5 @@
+test_set,rollout,states,size,mean,higher_modes,beyond_kmax,size_x_shape,size_x_mean
+same_distribution,teacher,20000,1.0,1.0,1.0,1.0,0.99955,1.0
+same_distribution,reference,20000,1.0,1.0,1.0,1.0,0.97,1.0
+paper_family,teacher,8000,1.0,1.0,1.0,1.0,1.0,1.0
+paper_family,reference,8000,1.0,1.0,1.0,1.0,1.0,1.0

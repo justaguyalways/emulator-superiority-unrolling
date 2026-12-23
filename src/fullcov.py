@@ -147,10 +147,6 @@ apebench.components.ic_dict["fullcov"] = full_coverage_gen
 # ----------------------------------------------------------------------------------------------------
 # Configurations
 # ----------------------------------------------------------------------------------------------------
-def problem(setting: str) -> str:
-    return "burgers" if setting == "burgers" else "advection"
-
-
 def make_cfg(arch: str, setting: str, N: int, seed: int) -> Config:
     if arch not in ARCHS or setting not in SETTINGS:
         raise ValueError(f"unknown cell: {arch} {setting}")
