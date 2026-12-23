@@ -43,13 +43,15 @@ class World:
         self.rss = {}
         self.complete = set()
         self.started = []
+        self.cores = {}
         self.procs = []
         self.seconds, self.exit_code = seconds, exit_code
         self.log_dir = tempfile.mkdtemp(prefix="ampmix_queue_")
         test.addCleanup(self.cleanup)
 
-    def spawn(self, cell, log_path):
+    def spawn(self, cell, log_path, cores=None):
         name = f"{cell['arch']}_N{cell['N']}_s{cell['seed']}"
+        self.cores[name] = cores
         code = self.exit_code(name) if callable(self.exit_code) else self.exit_code
         p = subprocess.Popen([sys.executable, "-c", f"import time, sys; time.sleep({self.seconds}); sys.exit({code})"])
         self.started.append(name)
@@ -91,6 +93,18 @@ class TestGuard(unittest.TestCase):
                              (NORMAL, False), (NORMAL, False), (NORMAL, True), (NORMAL, True)):
             g.update(mem)
             self.assertEqual(g.settled(), settled)
+
+    def test_linux_memory_reading(self):
+        text = ("MemTotal:       32000000 kB\nMemFree:          500000 kB\nMemAvailable:    8000000 kB\n"
+                "SwapTotal:       2048000 kB\nSwapFree:        1024000 kB\n")
+        mem = q.parse_meminfo(text)
+        self.assertEqual(mem, {"level": 1, "free_pct": 25, "swap_used_mb": 1000.0})
+        g = q.Guard(workers=16)
+        g.update(q.parse_meminfo("MemTotal: 1000 kB\nMemAvailable: 100 kB\n"))
+        self.assertEqual(g.state, "warning")
+        g.update(q.parse_meminfo("MemTotal: 1000 kB\nMemAvailable: 40 kB\n"))
+        self.assertEqual(g.state, "critical")
+        self.assertEqual(q.parse_meminfo("")["free_pct"], 100)
 
     def test_reading_this_machine(self):
         mem = q.read_memory()
@@ -139,6 +153,51 @@ class TestQueue(unittest.TestCase):
         w.complete.add("FNO_N1_s1")
         queue.tick(), queue.tick()
         self.assertEqual(w.started[3], "FNO_N1_s0")  # then the listed order
+
+    def test_longest_first_order_for_many_runs_at_once(self):
+        w = World(self)
+        queue = w.queue(workers=6, calm=1, n_seeds=2)
+        queue.order = "longest"
+        queue.is_trained = lambda name: name == "UNet_N2_s0"  # only its one-minute sweep is left
+        for _ in range(6):
+            queue.tick()
+        self.assertEqual(w.started[:4], ["UNet_N2_s1", "UNet_N1_s0", "UNet_N1_s1", "Conv_N2_s0"])
+        self.assertEqual(len(w.started), 6)
+        self.assertNotIn("UNet_N2_s0", w.started)  # already-trained runs go last
+        self.assertGreater(q.estimated_minutes({"arch": "UNet", "N": 5}), q.estimated_minutes({"arch": "Conv", "N": 5}))
+
+    def test_each_pinned_run_gets_cores_of_its_own_and_returns_them(self):
+        w = World(self)
+        queue = w.queue(workers=3, calm=1)
+        queue.cores_per_run, queue.free_cores = 1, [0, 1, 2, 3]
+        for _ in range(4):
+            queue.tick()
+        self.assertEqual(len(queue.running), 3)
+        self.assertEqual(sorted(c for r in queue.running for c in r.cores), [0, 1, 2])
+        self.assertEqual(queue.free_cores, [3])
+        first = queue.running[0]
+        first.proc.kill()
+        first.proc.wait()
+        w.complete.add(first.name)
+        queue.tick()  # the finished run's core is free again and the next run takes the lowest free core
+        self.assertEqual(len(queue.running), 3)
+        in_use = [c for r in queue.running for c in r.cores]
+        self.assertEqual(len(in_use), len(set(in_use)))
+        self.assertEqual(sorted(in_use + queue.free_cores), [0, 1, 2, 3])
+        self.assertEqual(w.cores[w.started[-1]], [0])
+        open(os.path.join(w.log_dir, "STOP"), "w").close()
+        queue.tick()
+        self.assertEqual(queue.free_cores, [0, 1, 2, 3])
+        with self.assertRaises(ValueError):
+            q.Queue(cells(), workers=4, log_dir=w.log_dir, is_complete=lambda n: False, spawn=w.spawn,
+                    guard=q.Guard(4), cores_per_run=2, core_ids=[0, 1, 2, 3])
+
+    def test_unpinned_runs_are_spawned_without_cores(self):
+        w = World(self)
+        queue = w.queue(workers=2, calm=1)
+        queue.tick(), queue.tick()
+        self.assertEqual([w.cores[n] for n in w.started], [None, None])
+        self.assertEqual([r.cores for r in queue.running], [[], []])
 
     def test_single_worker_follows_the_listed_order_after_the_first_unet(self):
         w = World(self, seconds=0.05)
