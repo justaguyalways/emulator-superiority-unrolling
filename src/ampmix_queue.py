@@ -39,9 +39,27 @@ def _sysctl(name: str) -> str:
     return subprocess.run(["sysctl", "-n", name], capture_output=True, text=True, timeout=10).stdout.strip()
 
 
+def parse_meminfo(text: str) -> dict:
+    """Linux (/proc/meminfo): percentage of memory available and swap in use. Linux has no pressure level
+    like macOS, so the level is reported as normal and the Guard's free-memory thresholds do the work."""
+    kb = {}
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        parts = value.split()
+        if parts:
+            kb[key.strip()] = float(parts[0])
+    total = kb.get("MemTotal", 0.0)
+    free = int(100 * kb.get("MemAvailable", total) / total) if total else 100
+    swap = (kb.get("SwapTotal", 0.0) - kb.get("SwapFree", 0.0)) / 1024
+    return {"level": NORMAL, "free_pct": free, "swap_used_mb": swap}
+
+
 def read_memory() -> dict:
     """Kernel memory-pressure level (1 normal, 2 warning, 4 critical), percentage of memory the kernel counts
     as available, and swap in use."""
+    if sys.platform != "darwin":
+        with open("/proc/meminfo") as f:
+            return parse_meminfo(f.read())
     level = int(_sysctl("kern.memorystatus_vm_pressure_level") or NORMAL)
     free = int(_sysctl("kern.memorystatus_level") or 100)
     swap = 0.0
@@ -83,9 +101,15 @@ class Guard:
 
 
 # ----------------------------------------------------------------------------------------------------
+def estimated_minutes(cell: dict) -> float:
+    """Rough length of a run, used only to order runs when many run at once (longest first)."""
+    return {"UNet": 65.0, "Conv": 25.0, "FNO": 2.0}.get(cell["arch"], 30.0) * cell["N"]
+
+
 class Run:
-    def __init__(self, cell: dict, name: str, proc, log_path: str):
+    def __init__(self, cell: dict, name: str, proc, log_path: str, cores=()):
         self.cell, self.name, self.proc, self.log_path = cell, name, proc, log_path
+        self.cores = list(cores)  # CPU cores this run is pinned to (empty: not pinned)
         self.started = time.time()
         self.paused = False
         self.peak_mb = 0.0
@@ -93,10 +117,18 @@ class Run:
 
 class Queue:
     def __init__(self, cells, *, workers, log_dir, is_complete, spawn, guard, max_run_mb=3000.0,
-                 read_memory=read_memory, rss=rss_mb, heartbeat=600.0, say=None, is_trained=None):
+                 read_memory=read_memory, rss=rss_mb, heartbeat=600.0, say=None, is_trained=None,
+                 order="lanes", cores_per_run=0, core_ids=None):
         self.cells = list(cells)  # [(cell dict, name)] in running order
         self.workers, self.log_dir, self.is_complete, self.spawn = workers, log_dir, is_complete, spawn
         self.is_trained = is_trained or (lambda name: False)
+        self.order = order  # "lanes": the two-at-a-time laptop order; "longest": longest runs first
+        # Pinning: each run gets `cores_per_run` cores of its own (0: no pinning). Without it, every run
+        # starts as many threads as the machine has cores and many runs at once fight over them.
+        self.cores_per_run = cores_per_run
+        self.free_cores = list(core_ids or [])
+        if cores_per_run and len(self.free_cores) < cores_per_run * workers:
+            raise ValueError(f"{workers} runs of {cores_per_run} cores need more than {len(self.free_cores)} cores")
         self.guard, self.max_run_mb, self.read_memory, self.rss = guard, max_run_mb, read_memory, rss
         self.heartbeat, self._last_beat = heartbeat, 0.0
         self.running: list[Run] = []
@@ -124,6 +156,8 @@ class Queue:
         todo = self.pending()
         if not todo:
             return None
+        if self.order == "longest":  # many runs at once: the total time is set by the longest runs
+            return max(todo, key=lambda x: (not self.is_trained(x[1]), estimated_minutes(x[0])))
         unet = [x for x in todo if x[0]["arch"] == "UNet"]
         rest = [x for x in todo if x[0]["arch"] != "UNet"]
         if unet and not any(r.cell["arch"] == "UNet" for r in self.running):
@@ -158,6 +192,7 @@ class Queue:
             if code is None:
                 continue
             self.running.remove(r)
+            self._release(r)
             minutes = (time.time() - r.started) / 60
             if code == 0 and self.is_complete(r.name):
                 self.finished.append(r.name)
@@ -175,6 +210,7 @@ class Queue:
                 self._signal(r, signal.SIGKILL)
                 r.proc.wait()
                 self.running.remove(r)
+                self._release(r)
                 self.failed[r.name] = f"used {mb:.0f} MB, above the {self.max_run_mb:.0f} MB cap"
                 self._say(f"KILLED {r.name}: {self.failed[r.name]}")
 
@@ -204,10 +240,19 @@ class Queue:
             return
         cell, name = nxt
         log_path = os.path.join(self.log_dir, name + ".log")
-        proc = self.spawn(cell, log_path)
-        self.running.append(Run(cell, name, proc, log_path))
+        if self.cores_per_run:
+            cores = [self.free_cores.pop(0) for _ in range(self.cores_per_run)]
+            proc = self.spawn(cell, log_path, cores)
+        else:
+            cores = []
+            proc = self.spawn(cell, log_path)
+        self.running.append(Run(cell, name, proc, log_path, cores))
         self.guard.normal_streak = 0  # let the new run reach its working size before starting another
-        self._say(f"started {name} (pid {proc.pid})")
+        self._say(f"started {name} (pid {proc.pid}{', core ' + ','.join(map(str, cores)) if cores else ''})")
+
+    def _release(self, r: Run) -> None:
+        self.free_cores = sorted(self.free_cores + r.cores)
+        r.cores = []
 
     def _signal(self, r: Run, sig) -> None:
         try:
@@ -227,6 +272,7 @@ class Queue:
                 self._signal(r, signal.SIGKILL)
                 r.proc.wait()
             self._say(f"stopped {r.name} ({reason}); it will continue from its checkpoint")
+            self._release(r)
         self.running = []
 
     # -- reporting -----------------------------------------------------------------------------------
@@ -279,6 +325,10 @@ def main():
     ap.add_argument("--poll", type=float, default=20.0)
     ap.add_argument("--calm", type=int, default=3)
     ap.add_argument("--max-run-mb", type=float, default=3000.0)
+    ap.add_argument("--order", choices=("lanes", "longest"), default="lanes",
+                    help="lanes: one U-Net run next to one advection run (laptop); longest: longest runs first")
+    ap.add_argument("--cores-per-run", type=int, default=0,
+                    help="Linux: pin every run to this many cores of its own (0: no pinning)")
     ap.add_argument("--keep-awake", action="store_true",
                     help="while the queue runs and the laptop is on mains power, do not let it idle-sleep")
     args = ap.parse_args()
@@ -295,9 +345,11 @@ def main():
         d = os.path.join(runs_dir, name)
         return os.path.exists(os.path.join(d, "summary.json")) and os.path.exists(os.path.join(d, "amp_sweep.csv"))
 
-    def spawn(cell: dict, log_path: str):
+    def spawn(cell: dict, log_path: str, cores=None):
         cmd = [python, os.path.join(HERE, "ampmix.py"), "run", "--arch", cell["arch"], "--setting",
                cell["setting"], "--N", str(cell["N"]), "--seed", str(cell["seed"])]
+        if cores:
+            cmd = ["taskset", "-c", ",".join(map(str, cores))] + cmd
         log = open(log_path, "a")
         return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 cwd=os.path.dirname(HERE))
@@ -307,7 +359,8 @@ def main():
 
     queue = Queue(list_cells(python, args.seeds), workers=args.workers, log_dir=log_dir, is_complete=is_complete,
                   spawn=spawn, guard=Guard(args.workers, calm=args.calm), max_run_mb=args.max_run_mb,
-                  is_trained=is_trained)
+                  is_trained=is_trained, order=args.order, cores_per_run=args.cores_per_run,
+                  core_ids=sorted(os.sched_getaffinity(0)) if args.cores_per_run else None)
 
     def on_signal(signum, frame):
         queue.stop_requested = True
@@ -315,7 +368,7 @@ def main():
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
     awake = None
-    if args.keep_awake:
+    if args.keep_awake and sys.platform == "darwin":
         awake = subprocess.Popen(["caffeinate", "-s", "-w", str(os.getpid())])
     try:
         queue.loop(args.poll)
