@@ -50,6 +50,23 @@ def run_command(python: str, cell: dict):
             "--N", str(cell["N"]), "--seed", str(cell["seed"])]
 
 
+def estimated_minutes(cell: dict) -> float:
+    """Rough length of a run on one core, used only to order runs (longest first). The Burgers runs have ten
+    times the updates of the advection runs."""
+    per_step = {"Dil": 30.0, "Conv": 25.0, "FNO": 2.0, "UNet": 12.0}.get(cell["arch"], 30.0)
+    return per_step * cell["N"] * (10.0 if cell["setting"] == "burgers" else 1.0)
+
+
+def parse_cores(spec: str):
+    """'burgers:5=3,burgers:2=2' -> a function giving the cores of a run (1 unless listed)."""
+    table = {}
+    for item in filter(None, (x.strip() for x in spec.split(","))):
+        key, _, n = item.partition("=")
+        setting, _, steps = key.partition(":")
+        table[(setting, int(steps))] = int(n)
+    return lambda cell: table.get((cell["setting"], cell["N"]), 1)
+
+
 def _pgrep(pattern: str) -> bool:
     return subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0
 
@@ -66,6 +83,11 @@ def main():
     ap.add_argument("--poll", type=float, default=20.0)
     ap.add_argument("--calm", type=int, default=3)
     ap.add_argument("--max-run-mb", type=float, default=3000.0)
+    ap.add_argument("--order", choices=("lanes", "longest"), default="lanes")
+    ap.add_argument("--pin", action="store_true",
+                    help="Linux: pin every run to cores of its own (one core, or as given by --cores)")
+    ap.add_argument("--cores", default="",
+                    help="with --pin: runs that get several cores, e.g. 'burgers:5=3,burgers:2=2'")
     ap.add_argument("--keep-awake", action="store_true",
                     help="while the queue runs and the laptop is on mains power, do not let it idle-sleep")
     args = ap.parse_args()
@@ -88,21 +110,27 @@ def main():
     def is_complete(name: str) -> bool:
         return is_trained(name) and os.path.exists(os.path.join(runs_dir, name, "fullcov_summary.json"))
 
-    def spawn(cell: dict, log_path: str):
+    def spawn(cell: dict, log_path: str, cores=None):
         log = open(log_path, "a")
-        return subprocess.Popen(run_command(python, cell), stdout=log, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, cwd=os.path.dirname(HERE))
+        cmd = run_command(python, cell)
+        if cores:
+            cmd = ["taskset", "-c", ",".join(map(str, cores))] + cmd
+        return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                cwd=os.path.dirname(HERE))
 
     queue = Queue(list_cells(python, args.seeds, args.archs), workers=args.workers, log_dir=log_dir,
                   is_complete=is_complete, spawn=spawn, guard=Guard(args.workers, calm=args.calm),
-                  max_run_mb=args.max_run_mb, is_trained=is_trained)
+                  max_run_mb=args.max_run_mb, is_trained=is_trained, order=args.order,
+                  cores_per_run=parse_cores(args.cores) if args.pin else 0,
+                  core_ids=sorted(os.sched_getaffinity(0)) if args.pin else None, estimate=estimated_minutes)
 
     def on_signal(signum, frame):
         queue.stop_requested = True
 
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
-    awake = subprocess.Popen(["caffeinate", "-s", "-w", str(os.getpid())]) if args.keep_awake else None
+    awake = (subprocess.Popen(["caffeinate", "-s", "-w", str(os.getpid())])
+             if args.keep_awake and sys.platform == "darwin" else None)
     try:
         queue.loop(args.poll)
     finally:

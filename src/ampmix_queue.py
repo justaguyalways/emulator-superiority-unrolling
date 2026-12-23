@@ -118,16 +118,18 @@ class Run:
 class Queue:
     def __init__(self, cells, *, workers, log_dir, is_complete, spawn, guard, max_run_mb=3000.0,
                  read_memory=read_memory, rss=rss_mb, heartbeat=600.0, say=None, is_trained=None,
-                 order="lanes", cores_per_run=0, core_ids=None):
+                 order="lanes", cores_per_run=0, core_ids=None, estimate=None):
         self.cells = list(cells)  # [(cell dict, name)] in running order
         self.workers, self.log_dir, self.is_complete, self.spawn = workers, log_dir, is_complete, spawn
         self.is_trained = is_trained or (lambda name: False)
         self.order = order  # "lanes": the two-at-a-time laptop order; "longest": longest runs first
         # Pinning: each run gets `cores_per_run` cores of its own (0: no pinning). Without it, every run
         # starts as many threads as the machine has cores and many runs at once fight over them.
+        # `cores_per_run` is a number, or a function of the cell when long runs should get several cores.
         self.cores_per_run = cores_per_run
         self.free_cores = list(core_ids or [])
-        if cores_per_run and len(self.free_cores) < cores_per_run * workers:
+        self.estimate = estimate or estimated_minutes
+        if isinstance(cores_per_run, int) and cores_per_run and len(self.free_cores) < cores_per_run * workers:
             raise ValueError(f"{workers} runs of {cores_per_run} cores need more than {len(self.free_cores)} cores")
         self.guard, self.max_run_mb, self.read_memory, self.rss = guard, max_run_mb, read_memory, rss
         self.heartbeat, self._last_beat = heartbeat, 0.0
@@ -157,7 +159,10 @@ class Queue:
         if not todo:
             return None
         if self.order == "longest":  # many runs at once: the total time is set by the longest runs
-            return max(todo, key=lambda x: (not self.is_trained(x[1]), estimated_minutes(x[0])))
+            todo = sorted(todo, key=lambda x: (not self.is_trained(x[1]), self.estimate(x[0])), reverse=True)
+            if self.cores_per_run:  # the longest run that fits into the cores that are free
+                todo = [x for x in todo if self.cores_needed(x[0]) <= len(self.free_cores)]
+            return todo[0] if todo else None
         unet = [x for x in todo if x[0]["arch"] == "UNet"]
         rest = [x for x in todo if x[0]["arch"] != "UNet"]
         if unet and not any(r.cell["arch"] == "UNet" for r in self.running):
@@ -241,7 +246,9 @@ class Queue:
         cell, name = nxt
         log_path = os.path.join(self.log_dir, name + ".log")
         if self.cores_per_run:
-            cores = [self.free_cores.pop(0) for _ in range(self.cores_per_run)]
+            if self.cores_needed(cell) > len(self.free_cores):
+                return  # wait for cores
+            cores = [self.free_cores.pop(0) for _ in range(self.cores_needed(cell))]
             proc = self.spawn(cell, log_path, cores)
         else:
             cores = []
@@ -249,6 +256,9 @@ class Queue:
         self.running.append(Run(cell, name, proc, log_path, cores))
         self.guard.normal_streak = 0  # let the new run reach its working size before starting another
         self._say(f"started {name} (pid {proc.pid}{', core ' + ','.join(map(str, cores)) if cores else ''})")
+
+    def cores_needed(self, cell: dict) -> int:
+        return self.cores_per_run(cell) if callable(self.cores_per_run) else self.cores_per_run
 
     def _release(self, r: Run) -> None:
         self.free_cores = sorted(self.free_cores + r.cores)

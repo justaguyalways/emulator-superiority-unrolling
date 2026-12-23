@@ -150,5 +150,22 @@ class TestQueueWithThisStudysCells(unittest.TestCase):
         self.assertTrue(all(p.poll() is not None for p in self.procs))
 
 
+class TestCloudOptions(unittest.TestCase):
+    def test_cores_specification(self):
+        cores = fq.parse_cores("burgers:5=3, burgers:2=2")
+        self.assertEqual(cores({"setting": "burgers", "N": 5, "arch": "Dil"}), 3)
+        self.assertEqual(cores({"setting": "burgers", "N": 2, "arch": "Dil"}), 2)
+        self.assertEqual(cores({"setting": "burgers", "N": 1, "arch": "Dil"}), 1)
+        self.assertEqual(cores({"setting": "explicit_cfl0.9", "N": 5, "arch": "Dil"}), 1)
+        self.assertEqual(fq.parse_cores("")({"setting": "burgers", "N": 5}), 1)
+
+    def test_burgers_runs_are_ordered_before_advection_runs_and_longer_before_shorter(self):
+        order = sorted(({"arch": "Dil", "setting": s, "N": N} for s in ("explicit_cfl0.9", "burgers") for N in (1, 2, 5)),
+                       key=fq.estimated_minutes, reverse=True)
+        self.assertEqual([(c["setting"], c["N"]) for c in order],
+                         [("burgers", 5), ("burgers", 2), ("burgers", 1), ("explicit_cfl0.9", 5),
+                          ("explicit_cfl0.9", 2), ("explicit_cfl0.9", 1)])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

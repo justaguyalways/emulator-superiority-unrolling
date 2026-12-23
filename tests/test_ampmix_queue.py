@@ -192,6 +192,28 @@ class TestQueue(unittest.TestCase):
             q.Queue(cells(), workers=4, log_dir=w.log_dir, is_complete=lambda n: False, spawn=w.spawn,
                     guard=q.Guard(4), cores_per_run=2, core_ids=[0, 1, 2, 3])
 
+    def test_long_runs_can_get_several_cores_and_shorter_runs_fill_the_rest(self):
+        w = World(self)
+        queue = w.queue(workers=8, calm=1, n_seeds=2)
+        queue.order = "longest"
+        queue.cores_per_run = lambda cell: 3 if (cell["arch"], cell["N"]) == ("UNet", 2) else 1
+        queue.free_cores = [0, 1, 2, 3, 4]
+        for _ in range(6):
+            queue.tick()
+        # longest first: one 3-core U-Net N=2 run; the second does not fit into the two cores left,
+        # so the next-longest runs that do fit take them
+        self.assertEqual(w.started, ["UNet_N2_s0", "UNet_N1_s0", "UNet_N1_s1"])
+        self.assertEqual(w.cores["UNet_N2_s0"], [0, 1, 2])
+        self.assertEqual(sorted(w.cores["UNet_N1_s0"] + w.cores["UNet_N1_s1"]), [3, 4])
+        self.assertEqual(queue.free_cores, [])
+        first = queue.running[0]
+        first.proc.kill()
+        first.proc.wait()
+        w.complete.add(first.name)
+        queue.tick()
+        self.assertEqual(w.started[3], "UNet_N2_s1")  # three cores are free again
+        self.assertEqual(w.cores["UNet_N2_s1"], [0, 1, 2])
+
     def test_unpinned_runs_are_spawned_without_cores(self):
         w = World(self)
         queue = w.queue(workers=2, calm=1)
