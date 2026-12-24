@@ -132,8 +132,10 @@ class TestScoring(unittest.TestCase):
         curve.FIG_DIR = tmp
         self.addCleanup(setattr, curve, "FIG_DIR", old)
         curve.figure(scores, "title", "fig_test")
-        for ext in ("png", "pdf"):
-            self.assertGreater(os.path.getsize(os.path.join(tmp, f"fig_test.{ext}")), 2000)
+        curve.figure(scores[scores.schedule_updates == 100_000], "title", "fig_test_base", base=10_000)
+        for name in ("fig_test", "fig_test_base"):
+            for ext in ("png", "pdf"):
+                self.assertGreater(os.path.getsize(os.path.join(tmp, f"{name}.{ext}")), 2000)
 
 
 if __name__ == "__main__":

@@ -123,7 +123,9 @@ def markdown(table: pd.DataFrame, title: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def figure(scores: pd.DataFrame, title: str, name: str):
+def figure(scores: pd.DataFrame, title: str, name: str, base: int | None = None):
+    """Top row: the whole range (logarithmic). Bottom row: the same curves close to 1.
+    `base` is the paper's number of updates; the horizontal axis is then marked in multiples of it."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -134,40 +136,60 @@ def figure(scores: pd.DataFrame, title: str, name: str):
 
     schedules = sorted(scores.schedule_updates.unique())
     colors = dict(zip(schedules, ("#257de0", "#f47230", "#00b894")))  # categorical slots in fixed order
-    fig, axes = plt.subplots(1, len(MEASURES), figsize=(3.35 * len(MEASURES), 3.3))
-    for ax, (col, label) in zip(axes, MEASURES):
-        style._style(ax)
-        ax.set_xscale("log")
-        for schedule in schedules:
-            d = scores[scores.schedule_updates == schedule]
-            g = d.groupby("updates_done")[col]
-            ax.fill_between(g.min().index, g.min().values, g.max().values, color=colors[schedule], alpha=0.14, lw=0, zorder=2)
-            ax.plot(g.median().index, g.median().values, color=colors[schedule], lw=2, marker="o", ms=5, mec="white",
-                    mew=1.0, zorder=3, solid_capstyle="round")
-        values = scores[col].to_numpy()
-        values = values[np.isfinite(values) & (values > 0)]
-        lo, hi = min(values.min(), 0.8) / 1.25, max(values.max(), 1.25) * 1.25
-        ax.set_ylim(lo, hi)
-        ticks = [t for t in (0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 0.5, 1, 2, 5, 10, 30, 100, 300, 1000) if lo <= t <= hi]
-        ax.yaxis.set_major_locator(FixedLocator(ticks))
-        ax.yaxis.set_minor_locator(NullLocator())
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
-        xt = [x for x in (1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000)
-              if scores.updates_done.min() <= x <= scores.updates_done.max()]
-        ax.xaxis.set_major_locator(FixedLocator(xt))
-        ax.xaxis.set_minor_locator(NullLocator())
-        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{int(v / 1000)}k"))
-        ax.set_xlabel("Training updates done", fontsize=8.5, color=style.INK_2)
-        ax.set_title(label, fontsize=8.5, color=style.INK, loc="left")
-    axes[0].set_ylabel("Network error ÷ teacher error\n(1 = same as teacher)", fontsize=8.5, color=style.INK_2)
-    axes[-1].set_ylabel("Distance from teacher ÷ teacher's error", fontsize=8.5, color=style.INK_2)
+    last = int(scores.updates_done.max())
+    fig, axes = plt.subplots(2, len(MEASURES), figsize=(3.45 * len(MEASURES), 5.6))
+    for row in (0, 1):
+        for ax, (col, label) in zip(axes[row], MEASURES):
+            is_ratio = col != "copy_error_over_teacher_error"
+            zoom = row == 1
+            style._style(ax, log_y=not (zoom and is_ratio))
+            if not is_ratio:
+                for line in ax.lines:  # the reference line at 1 belongs to the ratio panels only
+                    line.remove()
+            for schedule in schedules:
+                d = scores[scores.schedule_updates == schedule]
+                g = d.groupby("updates_done")[col]
+                ax.fill_between(g.min().index, g.min().values, g.max().values, color=colors[schedule], alpha=0.16, lw=0, zorder=2)
+                ax.plot(g.median().index, g.median().values, color=colors[schedule], lw=2, zorder=3, solid_capstyle="round")
+            values = scores[col].to_numpy()
+            values = values[np.isfinite(values) & (values > 0)]
+            if zoom and is_ratio:
+                ax.set_ylim(0.8, 1.3)
+                ax.yaxis.set_major_locator(FixedLocator([0.8, 0.9, 1.0, 1.1, 1.2, 1.3]))
+            else:
+                lo, hi = values.min() / 1.3, values.max() * 1.3
+                if zoom:  # copy error: the part below 1
+                    hi = min(hi, 1.0)
+                if is_ratio:
+                    lo, hi = min(lo, 0.7), max(hi, 1.4)
+                ax.set_ylim(lo, hi)
+                ticks = [t for t in (0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100, 300, 1000, 3000) if lo <= t <= hi]
+                ax.yaxis.set_major_locator(FixedLocator(ticks))
+            ax.yaxis.set_minor_locator(NullLocator())
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+            ax.set_xlim(0, last * 1.02)
+            if base:
+                ax.xaxis.set_major_locator(FixedLocator([base * k for k in range(1, last // base + 1)]))
+                ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{int(round(v / base))}×"))
+            else:
+                ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{int(v / 1000)}k"))
+            if row == 0:
+                ax.set_title(label, fontsize=8.5, color=style.INK, loc="left")
+            else:
+                ax.set_xlabel(f"Training done, in multiples of the paper's {base:,} updates" if base
+                              else "Training updates done", fontsize=8.5, color=style.INK_2)
+    axes[0][0].set_ylabel("Network error ÷ teacher error\n(1 = same as teacher; whole range)", fontsize=8.5, color=style.INK_2)
+    axes[1][0].set_ylabel("Network error ÷ teacher error\n(close-up around 1)", fontsize=8.5, color=style.INK_2)
+    axes[0][-1].set_ylabel("Distance from teacher ÷ teacher's error", fontsize=8.5, color=style.INK_2)
+    axes[1][-1].set_ylabel("Distance from teacher ÷ teacher's error\n(part below 1)", fontsize=8.5, color=style.INK_2)
     n = scores.groupby("schedule_updates").seed.nunique()
-    handles = [Line2D([], [], color=colors[s], lw=2, marker="o", ms=5, mec="white", mew=1.0,
-                      label=f"run set up for {int(s):,} updates ({n[s]} seeds; band: all seeds)") for s in schedules]
-    fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=8.5,
+    handles = [Line2D([], [], color=colors[sch], lw=2,
+                      label=f"run set up for {int(sch):,} updates" + (f" ({int(sch) // base}× the paper's)" if base else "")
+                            + f": median of {n[sch]} seeds; band: all seeds") for sch in schedules]
+    fig.legend(handles=handles, loc="lower center", ncol=1, frameon=False, fontsize=8.5,
                bbox_to_anchor=(0.5, 0.0), labelcolor=style.INK)
     fig.suptitle(title, fontsize=10, color=style.INK, x=0.01, ha="left", y=0.995)
-    fig.tight_layout(rect=(0, 0.08, 1, 0.94))
+    fig.tight_layout(rect=(0, 0.035 + 0.025 * len(handles), 1, 0.96))
     os.makedirs(FIG_DIR, exist_ok=True)
     for ext in ("png", "pdf"):
         fig.savefig(os.path.join(FIG_DIR, f"{name}.{ext}"), bbox_inches="tight", dpi=200, facecolor="white")
@@ -187,7 +209,7 @@ def main():
             p.add_argument("--updates", type=int, default=1)
         else:
             p.add_argument("--seeds", type=int, default=3)
-            p.add_argument("--updates", type=int, nargs="+", default=[1, 10])
+            p.add_argument("--updates", type=int, nargs="+", default=[10])
     args = ap.parse_args()
     sys.path.insert(0, HERE)
     import ampmix
@@ -216,7 +238,8 @@ def main():
     text = markdown(table, title)
     with open(os.path.join(OUT_DIR, f"TRAINING_CURVE_{tag}.md"), "w") as f:
         f.write(text)
-    figure(scores, title, f"fig_fullcov_training_curve_{tag}")
+    base = fullcov.make_cfg(args.arch, args.setting, args.N, 0).num_training_steps
+    figure(scores, title, f"fig_fullcov_training_curve_{tag}", base=base)
     print(text)
 
 

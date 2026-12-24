@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.." || exit 1
 source ./ampmix_local.env
 : "${EMUSUP_S3:?set EMUSUP_S3 in ampmix_local.env}"
 mkdir -p "$FULLCOV_LOG_DIR" "$FULLCOV_RUNS_DIR"
-export FULLCOV_SNAPSHOT_EVERY=10000
+export FULLCOV_SNAPSHOT_EVERY=${FULLCOV_SNAPSHOT_EVERY:-10000}
 if ! pgrep -f "fullcov_queue.py" > /dev/null; then
   nohup "$AMPMIX_PYTHON" src/fullcov_queue.py --seeds 0 --workers 32 --archs Dil --order longest --calm 1 --poll 10 \
     --pin --cores "explicit_cfl0.9:1=${2:-2},implicit_cfl3.0:1=${2:-2}" --extra "$1" >> "$FULLCOV_LOG_DIR/queue.out" 2>&1 &
