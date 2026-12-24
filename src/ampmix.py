@@ -153,12 +153,26 @@ def default_chunk(num_training_steps: int) -> int:
     return 1000 if num_training_steps <= 20_000 else 2000
 
 
-def make_checkpointed_train(ckpt_path: str, chunk: int, tag: str = "", log=print):
+def snapshot_dir(cfg: Config) -> str:
+    """Where weight snapshots taken during a run's training are kept (next to the runs folder)."""
+    return os.path.join(os.path.dirname(emusup.RUNS_DIR.rstrip(os.sep)), "snapshots", cfg.name())
+
+
+def snapshot_file(folder: str, step: int) -> str:
+    return os.path.join(folder, f"model_{step:07d}.eqx")
+
+
+def make_checkpointed_train(ckpt_path: str, chunk: int, tag: str = "", log=print, snapshots=(), snapshot_folder=None):
     """A drop-in replacement for emusup.train_in_one_scan. The update step is emusup.train's, applied to the
     same batches in the same order; the only difference is that the scan over updates is run `chunk`
     updates at a time. After every piece the weights, the optimiser state and the losses so far are written
     to `ckpt_path`, so an interrupted run continues from its last piece, and a piece with a non-finite loss
-    stops the run at once."""
+    stops the run at once.
+    `snapshots` (update counts, multiples of `chunk`) additionally keeps a copy of the network's weights at
+    those points of the training in `snapshot_folder`; training itself is unchanged."""
+    snapshots = tuple(sorted(set(int(s) for s in snapshots)))
+    if snapshots and (snapshot_folder is None or any(s % chunk for s in snapshots)):
+        raise ValueError(f"snapshot steps must be multiples of {chunk} and need a folder: {snapshots}")
 
     def train(model, windows, loss_cfg, ref_stepper, optimizer, batch_idx):
         params, static = eqx.partition(model, eqx.is_array)
@@ -210,6 +224,11 @@ def make_checkpointed_train(ckpt_path: str, chunk: int, tag: str = "", log=print
             tmp = ckpt_path + ".tmp"
             eqx.tree_serialise_leaves(tmp, (params, opt_state, jnp.asarray(losses), jnp.asarray(done, dtype=jnp.int32)))
             os.replace(tmp, ckpt_path)
+            if done in snapshots:
+                os.makedirs(snapshot_folder, exist_ok=True)
+                tmp = snapshot_file(snapshot_folder, done) + ".tmp"
+                eqx.tree_serialise_leaves(tmp, eqx.combine(params, static))
+                os.replace(tmp, snapshot_file(snapshot_folder, done))
             elapsed = time.time() - t0
             eta = elapsed / (done - start) * (num_steps - done)
             log(f"[{tag}] {done}/{num_steps} updates  loss {float(np.median(piece[-100:])):.2e}  "

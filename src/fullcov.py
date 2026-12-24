@@ -398,14 +398,20 @@ def is_complete(cfg: Config) -> bool:
     return emusup.is_done(cfg) and os.path.exists(summary_path(cfg))
 
 
-def run_cell(cfg: Config, verbose: bool = True, checkpoint: bool = True, chunk: int | None = None) -> dict:
-    """Train (checkpointed, same arithmetic as emusup.train) or reuse the cached run, then evaluate."""
+SNAPSHOT_CHUNK = 1000  # updates between checkpoints when weight snapshots are requested
+
+
+def run_cell(cfg: Config, verbose: bool = True, checkpoint: bool = True, chunk: int | None = None,
+             snapshots=()) -> dict:
+    """Train (checkpointed, same arithmetic as emusup.train) or reuse the cached run, then evaluate.
+    `snapshots`: update counts at which a copy of the weights is kept (ampmix.snapshot_dir)."""
     if not emusup.is_done(cfg):
         ckpt = ampmix.checkpoint_path(cfg)
         if checkpoint:
             emusup.TRAIN_FN = ampmix.make_checkpointed_train(
-                ckpt, chunk or ampmix.default_chunk(cfg.num_training_steps), tag=cfg.name(),
-                log=ampmix._say if verbose else (lambda m: None))
+                ckpt, chunk or (SNAPSHOT_CHUNK if snapshots else ampmix.default_chunk(cfg.num_training_steps)),
+                tag=cfg.name(), log=ampmix._say if verbose else (lambda m: None), snapshots=snapshots,
+                snapshot_folder=ampmix.snapshot_dir(cfg) if snapshots else None)
         try:
             emusup.run_and_save(cfg, verbose=verbose)
         finally:
@@ -480,6 +486,7 @@ def main():
         p.add_argument("--N", type=int, required=True, choices=UNROLL_STEPS)
         p.add_argument("--seed", type=int, default=0)
         p.add_argument("--updates", type=int, default=1, help="times the standard number of training updates")
+        p.add_argument("--snapshots", default="", help="update counts at which to keep the weights, e.g. 1000,5000")
         if name == "bench":
             p.add_argument("--steps", type=int, default=30)
     p_cov = sub.add_parser("coverage")
@@ -509,8 +516,12 @@ def main():
               f"peak memory {r['peak_memory_mb']:.0f} MB", flush=True)
     else:
         cfg = make_cfg(args.arch, args.setting, args.N, args.seed, args.updates)
+        snapshots = tuple(int(x) for x in args.snapshots.split(",") if x.strip())
+        every = int(os.environ.get("FULLCOV_SNAPSHOT_EVERY", "0"))
+        if not snapshots and every:  # set for a whole queue: keep the weights every so many updates
+            snapshots = tuple(range(every, cfg.num_training_steps + 1, every))
         try:
-            run_cell(cfg)
+            run_cell(cfg, snapshots=snapshots)
         except ampmix.TrainingDiverged as e:
             ampmix._say(f"DIVERGED {e}")
             sys.exit(4)
