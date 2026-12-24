@@ -137,7 +137,7 @@ def figure(scores: pd.DataFrame, title: str, name: str, base: int | None = None)
     schedules = sorted(scores.schedule_updates.unique())
     colors = dict(zip(schedules, ("#257de0", "#f47230", "#00b894")))  # categorical slots in fixed order
     last = int(scores.updates_done.max())
-    fig, axes = plt.subplots(2, len(MEASURES), figsize=(3.45 * len(MEASURES), 5.6))
+    fig, axes = plt.subplots(2, len(MEASURES), figsize=(3.9 * len(MEASURES), 5.8))
     for row in (0, 1):
         for ax, (col, label) in zip(axes[row], MEASURES):
             is_ratio = col != "copy_error_over_teacher_error"
@@ -175,13 +175,13 @@ def figure(scores: pd.DataFrame, title: str, name: str, base: int | None = None)
                 ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{int(v / 1000)}k"))
             if row == 0:
                 ax.set_title(label, fontsize=8.5, color=style.INK, loc="left")
-            else:
+            elif ax is axes[1][len(MEASURES) // 2]:  # one label under the middle panel; three would collide
                 ax.set_xlabel(f"Training done, in multiples of the paper's {base:,} updates" if base
                               else "Training updates done", fontsize=8.5, color=style.INK_2)
-    axes[0][0].set_ylabel("Network error ÷ teacher error\n(1 = same as teacher; whole range)", fontsize=8.5, color=style.INK_2)
+    axes[0][0].set_ylabel("Network error ÷ teacher error\n(whole range; 1 = same as teacher)", fontsize=8.5, color=style.INK_2)
     axes[1][0].set_ylabel("Network error ÷ teacher error\n(close-up around 1)", fontsize=8.5, color=style.INK_2)
-    axes[0][-1].set_ylabel("Distance from teacher ÷ teacher's error", fontsize=8.5, color=style.INK_2)
-    axes[1][-1].set_ylabel("Distance from teacher ÷ teacher's error\n(part below 1)", fontsize=8.5, color=style.INK_2)
+    axes[0][-1].set_ylabel("Distance ÷ teacher's error\n(whole range)", fontsize=8.5, color=style.INK_2)
+    axes[1][-1].set_ylabel("Distance ÷ teacher's error\n(part below 1)", fontsize=8.5, color=style.INK_2)
     n = scores.groupby("schedule_updates").seed.nunique()
     handles = [Line2D([], [], color=colors[sch], lw=2,
                       label=f"run set up for {int(sch):,} updates" + (f" ({int(sch) // base}× the paper's)" if base else "")
@@ -189,7 +189,7 @@ def figure(scores: pd.DataFrame, title: str, name: str, base: int | None = None)
     fig.legend(handles=handles, loc="lower center", ncol=1, frameon=False, fontsize=8.5,
                bbox_to_anchor=(0.5, 0.0), labelcolor=style.INK)
     fig.suptitle(title, fontsize=10, color=style.INK, x=0.01, ha="left", y=0.995)
-    fig.tight_layout(rect=(0, 0.035 + 0.025 * len(handles), 1, 0.96))
+    fig.tight_layout(rect=(0, 0.035 + 0.025 * len(handles), 1, 0.96), w_pad=2.5)
     os.makedirs(FIG_DIR, exist_ok=True)
     for ext in ("png", "pdf"):
         fig.savefig(os.path.join(FIG_DIR, f"{name}.{ext}"), bbox_inches="tight", dpi=200, facecolor="white")
